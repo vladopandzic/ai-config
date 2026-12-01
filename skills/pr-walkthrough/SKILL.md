@@ -9,6 +9,7 @@ description: Walks the user through someone else's pull request so they understa
 - `/pr-walkthrough [repo] <number> refresh` (or `osvježi`): the same as without it, written out for when the user wants to bring an existing page up to date.
 - `/pr-walkthrough [repo] <number> full`: the whole PR again.
 - `bez ekrana` after the number: no app run, the page has no Ekrani tab.
+- `bez reviewa` after the number: do not run `pr-review` when its findings are missing (see section 5).
 - `odgovori` after the number: only the second round, what the author answered to the user's review (see Second round).
 - `auto` at the end: an unattended run started by a tray app (`claude -p`); see Second round.
 - `/pr-walkthrough grana [<branch>]`: a local branch before its pull request exists (see Branch without a PR).
@@ -123,7 +124,7 @@ python -I $T\build_page.py $D\page-template.html <reviewsDir>\<repo>-<n>.walkthr
 - `TONE=` puts pr-review's comment tone rules into the page, so "Predloži komentare" writes in the user's voice. The user's corrections to suggested comments go into that file as examples.
 - Leave out an optional `NAME=` whose file does not exist; the page then hides that part.
 
-Review findings: when `<reviewsDir>\<repo>-<pr>.findings.json` exists, copy it to `<data>\findings.json` and pass `FINDINGS=`. A findings file made for an older head still shows, with a note that the lines may have moved.
+Review findings are the main part of the page: while some are open the page opens on them and its home shows them first; the per-file "Dodatni komentari" are only extra. When no findings file exists for this head and the user did not say `bez reviewa`, run `pr-review <repo> <n>` first (Skill tool) and wait for it, saying in one line that the review runs first. Then, when `<reviewsDir>\<repo>-<pr>.findings.json` exists, copy it to `<data>\findings.json` and pass `FINDINGS=`. A findings file made for an older head still shows, with a note that the lines may have moved.
 
 ## 6. Check and show
 
