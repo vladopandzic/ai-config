@@ -13,6 +13,10 @@ to a copy of the PR's code: the commit the page was made from is extracted from 
 touched. Without that commit locally it reads the repo folder. It can read the code, never change files or run commands. Answers stream back as JSON lines:
 session, text, tool, done or error.
 
+With --pages <folder> it also serves the walkthrough pages in that folder (http://127.0.0.1:<port>/<path>.html) and writes its
+address and key into each page it serves, so a page opened that way never asks for the key. It answers page requests only for
+the Host 127.0.0.1 or localhost, without CORS headers, so another web page can neither read a served page nor learn the key.
+
 POST /discussion only reads a GitHub PR's threads again with the gh CLI.
 
 POST /post sends the reviewer's own comments to the GitHub or Bitbucket PR, only when the reviewer clicks Send on the page:
@@ -26,6 +30,7 @@ import hmac
 import http.server
 import io
 import json
+import mimetypes
 import os
 import pathlib
 import re
@@ -115,10 +120,12 @@ def repo_slug(repo):
 
 
 def find_clone(slug, near):
-    """The local clone of owner/name: the helper's own repo, or a folder next to it or one level further from it."""
+    """The local clone of owner/name: the helper's own repo, or a folder next to it or one level further from it, also one
+    level inside a folder there that is not a repo itself (a client folder that holds several repos)."""
     if repo_slug(near) == slug:
         return near
     folders = [d for r in (near.parent, near.parent.parent) for d in r.iterdir() if d.is_dir()]
+    folders += [d for f in folders if not (f / '.git').exists() for d in f.iterdir() if d.is_dir()]
     return next((d for d in folders if (d / '.git').exists() and repo_slug(d) == slug), None)
 
 
@@ -318,9 +325,9 @@ def history(sid):
 
 
 class Server(http.server.ThreadingHTTPServer):
-    def __init__(self, port, repo, claude):
+    def __init__(self, port, repo, claude, pages=None):
         super().__init__(('127.0.0.1', port), Handler)
-        self.repo, self.claude, self.key = repo, claude, load_key()
+        self.repo, self.claude, self.key, self.pages, self.port = repo, claude, load_key(), pages, port
         self.sessions = load_sessions()
         try:
             self.session_dirs = json.loads(SESSION_DIRS_FILE.read_text(encoding='utf-8'))
@@ -666,15 +673,44 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.cors()
         self.end_headers()
 
+    def serve_page(self, url_path):
+        """A file from the pages folder; an .html page gets the helper's address and key written into its head."""
+        host = (self.headers.get('Host') or '').lower()
+        if host not in (f'127.0.0.1:{self.server.port}', f'localhost:{self.server.port}'):
+            return self.send_error(403)
+        root = self.server.pages
+        try:
+            target = (root / urllib.parse.unquote(url_path).lstrip('/')).resolve()
+        except (OSError, ValueError):
+            return self.send_error(404)
+        if root not in target.parents or not target.is_file():
+            return self.send_error(404)
+        data = target.read_bytes()
+        kind = mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
+        if target.suffix.lower() == '.html':
+            ask = json.dumps({'url': f'http://{host}', 'key': self.server.key})
+            script_end = '</' + 'script>'
+            data = data.replace(b'</head>', f'<script>window.PR_ASK = {ask};{script_end}</head>'.encode('utf-8'), 1)
+            kind = 'text/html; charset=utf-8'
+        self.send_response(200)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         url = urllib.parse.urlsplit(self.path)
+        if url.path != '/ping' and self.server.pages:
+            return self.serve_page(url.path)
         if url.path != '/ping':
             return self.reply(404, {'error': 'not found'})
         q = urllib.parse.parse_qs(url.query)
         branch, tour_head = q.get('branch', [''])[0], q.get('head', [''])[0]
         pr = q.get('pr', [''])[0]
         repo = self.server.repo_for(pr) if pr else self.server.repo
-        body = {'ok': True, 'repo': repo.name, 'head': git_head(repo)}
+        body = {'ok': True, 'repo': repo.name, 'head': git_head(repo), 'pages': bool(self.server.pages)}
         if pr:
             sid = self.server.sessions.get(pr)
             body['prCommit'] = bool(pr_commit(repo, pr))
@@ -747,20 +783,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main():
+    if sys.stdout is None:
+        HOME.mkdir(parents=True, exist_ok=True)
+        sys.stdout = sys.stderr = open(HOME / 'helper.log', 'a', encoding='utf-8', buffering=1)
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8', errors='replace')
     ap = argparse.ArgumentParser(description='PR walkthrough → lokalni Claude Code')
     ap.add_argument('--repo', default='.', help='folder repoa (zadano: trenutni)')
     ap.add_argument('--port', type=int, default=8799)
+    ap.add_argument('--pages', help='folder s walkthrough stranicama koje pomoćnik poslužuje s već upisanim ključem')
     a = ap.parse_args()
+    pages = pathlib.Path(a.pages).resolve() if a.pages else None
+    if pages and not pages.is_dir():
+        sys.exit(f'{pages} ne postoji.')
     claude = shutil.which('claude')
     if not claude:
         sys.exit('Claude Code (naredba "claude") nije instaliran ili nije u PATH-u.')
     repo = pathlib.Path(a.repo).resolve()
     if not (repo / '.git').exists():
         sys.exit(f'{repo} nije git repo. Pokreni ovo u folderu repoa ili dodaj --repo <folder>.')
-    server = Server(a.port, repo, claude)
+    try:
+        server = Server(a.port, repo, claude, pages)
+    except OSError:
+        sys.exit(f'Port {a.port} je zauzet: pomoćnik vjerojatno već radi.')
     print(f'PR walkthrough pomoćnik: {repo.name} @ {git_head(repo) or "?"} na http://127.0.0.1:{a.port}')
+    if pages:
+        print(f'Stranice iz {pages}: http://127.0.0.1:{a.port}/<putanja>.html, bez upisivanja ključa')
     print(f'Ključ (upiši u stranicu jednom): {server.key}')
     print('Ctrl+C za kraj.')
     try:

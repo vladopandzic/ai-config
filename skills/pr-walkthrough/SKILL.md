@@ -130,7 +130,7 @@ Review findings are the main part of the page: while some are open the page open
 
 - The build prints one placeholder per `NAME=`; zero means a wrong name.
 - When a browser tool is available, open the page and read the console: no errors, and the dashboard, "Tura kroz kod", "Kod po temama", a code panel and, with screens, the Ekrani images show content. A page served from a temporary `python -I -m http.server --bind 127.0.0.1` works where `file://` does not; stop the server afterwards.
-- Show the page the way the user's rules say documents are shown.
+- Show the page the way the user's rules say documents are shown. When `http://127.0.0.1:8799/ping` answers with `"pages": true`, open it through the helper, `http://127.0.0.1:8799/<path of the page inside the reviews folder, with forward slashes>`, so "Pitaj Claude" works without the key; otherwise open the file. Comments and decisions are kept per address, so keep opening a page the same way.
 
 ## 7. After
 
@@ -201,7 +201,7 @@ A tray app starts it from the data folder (so file edits are allowed only there)
 
 ## Pitaj Claude (optional)
 
-The page has ✦ next to every code line. It asks the viewer's own Claude Code through `tools\ask_server.py`, a small local helper (127.0.0.1, protected by a key it prints) that keeps one read-only session per PR on a copy of the PR's code. The page carries the helper and offers it for download, so a colleague who gets the page can use it too. Without the helper the page works fully and offers "Kopiraj pitanje" instead. Do not start the helper unless the user asks.
+The page has ✦ next to every code line. It asks the viewer's own Claude Code through `tools\ask_server.py`, a small local helper (127.0.0.1, protected by a key it prints) that keeps one read-only session per PR on a copy of the PR's code. The page carries the helper and offers it for download, so a colleague who gets the page can use it too. Without the helper the page works fully and offers "Kopiraj pitanje" instead. Do not start the helper unless the user asks. `tools\helper-autostart.ps1` (run once, `-Remove` undoes it) starts it hidden at every Windows sign-in with `--pages <reviews folder>`: it then also serves the pages and writes its address and key into each one, so a page opened through it never asks for the key.
 
 "✦ Predloži komentare" asks for comments on one file at the deep speed; each claim about other code must be checked there first and comes back with the file and line it rests on, and what could not be checked comes back as a question. "✦ Provjeri spremne" in Moji komentari checks every comment ready to post in one deep pass: whether it holds, repeats another comment or a pr-review draft, or contradicts another comment. A corrected text shows up next to the comment as Zamijeni / Zadrži moj. The result counts only for that text and that PR head.
 

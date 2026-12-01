@@ -4146,8 +4146,9 @@
   }
 
   /* ===== Pitaj Claude: pitanje ide lokalnom pomoćniku (ask_server.py), koji ga daje gledateljevom Claude Codeu u repou ===== */
-  const ASK_URL = 'http://127.0.0.1:8799', ASK_STORE = 'pr-tour:ask';
+  const ASK_URL = window.PR_ASK?.url || 'http://127.0.0.1:8799', ASK_STORE = 'pr-tour:ask';
   const askCfg = (() => { try { return JSON.parse(localStorage.getItem(ASK_STORE) || '{}'); } catch { return {}; } })();
+  if (window.PR_ASK?.key) askCfg.key = window.PR_ASK.key;
   const askSave = () => { try { localStorage.setItem(ASK_STORE, JSON.stringify(askCfg)); } catch {} };
   let ask = null, askLive, askTurnNo = 0;
   // Every question and answer is kept per PR, with the file and lines it is about, so tomorrow's tour still shows them.
