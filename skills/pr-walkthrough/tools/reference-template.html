@@ -1419,7 +1419,9 @@
   .fd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 600 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--fd); }
   .fd-head .fd-sev { padding: 1px 5px; border-radius: 2px; background: var(--fd); color: var(--bg); }
   .fd-head .fd-proof, .fd-head em { font: normal 500 11.5px/1.4 var(--sans); text-transform: none; letter-spacing: 0; color: var(--fg2); }
-  .fd-head .fd-proof.red-test, .fd-head .fd-proof.mutant, .fd-head .fd-proof.repro { color: var(--add); }
+  .fd-head .fd-proof.red-test, .fd-head .fd-proof.mutant, .fd-head .fd-proof.repro, .fd-head .fd-proof.code { color: var(--add); }
+  .fd-head .fd-proof.unverified { color: var(--red); font-weight: 600; }
+  .rvw-send .rs-warn { margin: 8px 0 0; padding: 6px 10px; border-left: 3px solid var(--red); background: var(--red-bg, transparent); color: var(--red); font: 13px/1.45 var(--sans); }
   .fd-head .fd-moved { color: var(--amb); }
   .fd-head .fd-block { margin-left: auto; color: var(--red); font-weight: 600; }
   .fd-title { margin-top: 3px; font-weight: 600; color: var(--fg); }
@@ -2778,7 +2780,13 @@
   const check = { busy: false, status: '', note: '', ctrl: null };
   // a check counts only for the exact text and PR version it looked at
   const checkOf = c => c.check && c.check.head === META.head && c.check.text === c.text ? c.check : null;
-  const checkReady = () => myComments().filter(c => !c.posted && !c.dismissed && !(c.ai && !c.reviewed));
+  const checkReady = () => [...myComments(), ...myGenerals().filter(g => !g.replyTo).map(g => saved.generals[g.id])].filter(c => !c.posted && !c.dismissed && !(c.ai && !c.reviewed));
+  function checkProof(c) {
+    const f = findById(c.finding || Object.keys(saved.generals).find(id => saved.generals[id] === c));
+    if (!f) return '';
+    const p = f.proof || {};
+    return `iz nalaza reviewa ${f.id}, dokaz: ${FIND_PROOF[p.status] || p.status || 'nema'}${p.text ? ' — ' + p.text : ''}${p.evidence ? ' (' + p.evidence + ')' : ''}${p.output ? '\nizlaz dokaza: ' + String(p.output).slice(0, 600) : ''}`;
+  }
   function checkView(v) {
     const [icon, label] = CHECK_LOOK[v.verdict];
     const box = el('div', 'check-result ' + v.verdict);
@@ -2791,7 +2799,7 @@
   }
   function checkPrompt(list) {
     const shown = s => String(s || '').replace(/\s+/g, ' ').trim();
-    const comments = list.map((c, i) => [`#${i + 1} ${c.file}:${c.line}${c.side === 'base' ? ' (stari kod)' : ''}`, `kod: ${shown(c.code)}`, c.text].join('\n'));
+    const comments = list.map((c, i) => [c.file ? `#${i + 1} ${c.file}:${c.line}${c.side === 'base' ? ' (stari kod)' : ''}` : `#${i + 1} općeniti komentar na PR`, c.file ? `kod: ${shown(c.code)}` : '', checkProof(c), c.text].filter(Boolean).join('\n'));
     const drafts = FIND.filter(f => f.draft && findState(f) === 'open')
       .map(f => `- nalaz ${f.id} (${findOnLine(f) ? `${f.file}:${f.line}` : 'općenito'}): ${shown(f.draft).slice(0, 400)}`);
     let talk = discThreads().filter(t => !t.resolved)
@@ -2802,6 +2810,8 @@
       'Za svaki komentar:',
       '- u radnom folderu (kod PR-a) otvori kod na koji se odnosi i sve što komentar tvrdi o drugom kodu: tko zove metodu, što radi metoda koju kod zove, konfiguraciju, testove. Provjeri tvrdnju u kodu (Read, Grep); ne zaključuj po imenima;',
       '- komentar često ima više tvrdnji (što se događa, u kojem slučaju, koji status ili vrijednost, tko je pogođen): provjeri svaku posebno, ne samo glavnu misao;',
+      '- uz komentar iz nalaza piše njegov dokaz. Tvrdnja koju dokaz ne pokriva (rečenica o fixu kojeg u dokazu nema, broj s CI-ja koji ne možeš vidjeti) nije "stoji" dok je sam ne potvrdiš u kodu; ako je ne možeš potvrditi, prepiši je kao pretpostavku ili pitanje. "nije verificirano" znači da posljedicu nitko nije potvrdio: provjeri je do kraja;',
+      '- komentare čitaj i zajedno: posljedica jednog može ovisiti o tome je li drugi problem ispravljen (npr. "krivi ključ više" ne nastaje dok se okruženje uopće ne šalje). Takvu tvrdnju napiši uvjetno;',
       '- ako komentar predlaže izmjenu, provjeri i tko koristi taj rezultat i bi li mu izmjena nešto pokvarila;',
       '- presudi: "stoji", "djelomicno" (dio tvrdnje je kriv, prejak ili zastario) ili "ne_stoji";',
       '- ako nije "stoji", u text napiši ispravljenu verziju istim tonom; prazno ako komentar treba maknuti;',
@@ -2824,7 +2834,7 @@
     const said = json.trim();
     if (!Array.isArray(results)) return said && !said.includes('{') ? `Claude nije provjerio komentare, nego je odgovorio: „${said.slice(0, 200)}”` : 'Claude nije vratio rezultat provjere. Probaj ponovno.';
     const at = new Date().toISOString(), count = { stoji: 0, djelomicno: 0, ne_stoji: 0 };
-    const where = ref => String(ref || '').trim().replace(/#(\d+)/g, (m, n) => list[n - 1] ? `${list[n - 1].file.split('/').pop()}:${list[n - 1].line}` : m);
+    const where = ref => String(ref || '').trim().replace(/#(\d+)/g, (m, n) => !list[n - 1] ? m : list[n - 1].file ? `${list[n - 1].file.split('/').pop()}:${list[n - 1].line}` : 'općeniti komentar');
     results.forEach(r => {
       const c = list[parseInt(r?.n, 10) - 1], verdict = CHECK_LOOK[r?.verdict] ? r.verdict : null;
       if (!c || !verdict) return;
@@ -2902,7 +2912,8 @@
   /* ===== Nalazi /pr-review (findings.json): kartica na liniji; Uzmi od nacrta napravi tvoj komentar, Odbaci je sklopi ===== */
   const FIND_LENS = { bugs: ['🐛', 'bug'], arhitektura: ['🏛', 'arhitektura'], testovi: ['🧪', 'testovi'], sigurnost: ['🔒', 'sigurnost'], perf: ['⚡', 'perf'],
                       konvencije: ['📐', 'konvencije'], 'ticket-fit': ['🎯', 'tiket'], 'nerijeseni-komentari': ['💬', 'neriješeno'], dizajn: ['❓', 'pitanje'] };
-  const FIND_PROOF = { 'red-test': '✅ dokazano crvenim testom', mutant: '✅ test pada na mutantu', repro: '✅ reproducirano u aplikaciji', measured: '📏 izmjereno', unverified: '⚠ nije verificirano' };
+  const FIND_PROOF = { 'red-test': '✅ dokazano crvenim testom', mutant: '✅ test pada na mutantu', repro: '✅ reproducirano u aplikaciji', measured: '📏 izmjereno', code: '🔍 provjereno u kodu', unverified: '⚠ nije verificirano' };
+  const findUnproven = f => f?.proof?.status === 'unverified';
   const FIND_RANK = { high: 0, med: 1, low: 2 };
   saved.findings = saved.findings || {};
   saved.generals = saved.generals || {};
@@ -3043,7 +3054,7 @@
     myGenerals().filter(g => !g.posted && !g.dismissed).forEach(g => {
       const f = findById(g.id);
       const replyTo = g.replyTo || f?.replyTo || null;
-      out.push({ key: 'G:' + g.id, kind: replyTo ? 'reply' : 'general', body: g.text, replyTo, manifest: f?.manifest || null, finding: f ? g.id : null, title: g.title || f?.title, unreviewed: isDraft(g) });
+      out.push({ key: 'G:' + g.id, kind: replyTo ? 'reply' : 'general', body: g.text, replyTo, manifest: f?.manifest || null, finding: f ? g.id : null, title: g.title || f?.title, unreviewed: isDraft(g), verified: replyTo ? null : checkOf(saved.generals[g.id]) });
     });
     return out;
   }
@@ -3135,7 +3146,8 @@
       list.forEach(it => {
         const st = check.items?.[it.key]?.status, row = el('label', 'post-it'), cb = el('input'), where = el('div', 'where'), txt = el('div', 'txt');
         cb.type = 'checkbox';
-        cb.checked = st !== 'mine-there' && !it.unreviewed && it.verified?.verdict !== 'ne_stoji';
+        const needsCheck = it.kind !== 'reply';
+        cb.checked = st !== 'mine-there' && !it.unreviewed && (needsCheck ? it.verified?.verdict === 'stoji' || !!it.verified?.fixed : it.verified?.verdict !== 'ne_stoji');
         if (it.kind === 'general' || (it.kind === 'reply' && !it.path)) where.append(it.title || 'Općeniti komentar na PR');
         else if (it.path) where.append(`${it.path.split('/').pop()}:${it.line}`);
         if (it.kind === 'reply') where.append(el('em', 'reply', 'odgovor u postojećoj niti'));
@@ -3143,7 +3155,8 @@
         if (it.finding) where.append(el('em', null, `iz nalaza ${it.finding}`));
         if (it.unreviewed) where.append(el('em', 'warn', '✦ nacrt iz razgovora, nisi ga pregledao'));
         if (it.verified) where.append(el('em', it.verified.verdict === 'stoji' ? null : 'warn', it.verified.fixed ? 'provjera: ispravljeno' : `provjera: ${CHECK_LOOK[it.verified.verdict][1]}`));
-        else if (it.kind === 'inline' && !it.unreviewed) where.append(el('em', null, 'nije provjereno'));
+        else if (needsCheck && !it.unreviewed) where.append(el('em', 'warn', 'nije provjereno: prvo ✦ Provjeri spremne'));
+        if (findUnproven(findById(it.finding)) && it.verified?.verdict !== 'stoji') where.append(el('em', 'warn', 'nalaz nije verificiran'));
         txt.innerHTML = commentMd(it.body);
         row.append(cb, where, txt);
         if (it.body.length > 400 || it.body.split('\n').length > 6) {
@@ -3271,6 +3284,10 @@
     text.innerHTML = commentMd(c.text);
     box.append(head, text);
     if (c.ai && !c.reviewed && (c.why || c.evidence)) box.append(el('div', 'ai-why', [c.why && 'zašto: ' + c.why, c.evidence && 'provjereno u: ' + c.evidence].filter(Boolean).join(' · ')));
+    appendCheck(box, c);
+    return box;
+  }
+  function appendCheck(box, c) {
     const verified = checkOf(c);
     if (verified) box.append(checkView(verified));
     else if (c.check && !c.posted) box.append(el('div', 'check-result stale', 'Provjera je bila za stariju verziju komentara ili PR-a. Pokreni „Provjeri spremne” ponovno.'));
@@ -3293,7 +3310,6 @@
       sg.append(bar);
       box.append(sg);
     }
-    return box;
   }
   // delete right away, with a few seconds to take it back instead of an "are you sure"
   function deleteComment(key) {
@@ -5573,8 +5589,9 @@ ${code}
         id: ckey(c.file, c.side, c.line), group: c.file.split('/').pop(), state: state(c), t: pgvFirstLine(c.text), w: `linija ${c.line}${c.side === 'base' ? ' (stari kod)' : ''}`, c }));
       const general = myGenerals().map(g => ({ id: 'G:' + g.id, group: g.replyTo ? 'Odgovori u nitima' : 'Općeniti komentari', state: state(g), t: g.title || findById(g.id)?.title || pgvFirstLine(g.text), w: g.replyTo ? 'odgovor u niti' : 'bez linije', g }));
       return [...general, ...lines].map(x => {
-        const verified = x.c && !x.c.posted && checkOf(x.c);
-        if (!verified) return { ...x, ic: PGV_STATE[x.state][0], st: PGV_STATE[x.state][1] };
+        const comment = x.c || x.g, verified = !comment.posted && checkOf(comment);
+        const unproven = !comment.posted && findUnproven(findById(x.c ? x.c.finding : x.g.id));
+        if (!verified) return { ...x, ic: PGV_STATE[x.state][0], st: PGV_STATE[x.state][1] + (unproven ? ' · ⚠ nije verificirano' : '') };
         const [icon, label] = CHECK_LOOK[verified.verdict];
         return { ...x, ic: icon, st: `${PGV_STATE[x.state][1]} · ${verified.fixed ? 'ispravljeno' : label}`, verdict: verified.verdict };
       });
@@ -5674,6 +5691,7 @@ ${code}
       text.innerHTML = commentMd(x.g.text);
       if (x.g.posted) { const a = el('a', 'posted', `✓ na ${hostName()}u ↗`); a.href = x.g.posted.url; a.target = '_blank'; a.rel = 'noopener'; head.append(a); }
       box.append(head, text);
+      if (!x.g.replyTo) appendCheck(box, saved.generals[x.g.id]);
       out.push(box);
       if (f) { const go = el('button', 'link-btn', 'Uredi u Code reviewu ↗'); go.type = 'button'; go.addEventListener('click', () => rvvShow(f.id)); out.push(go); }
       if (x.g.replyTo && ROUND_THREADS.some(t => t.id === x.g.replyTo)) { const go = el('button', 'link-btn', 'Otvori nit u Što je riješeno ↗'); go.type = 'button'; go.addEventListener('click', () => { pgv.sel.round = 'R' + x.g.replyTo; pgvShow('round'); }); out.push(go); }
@@ -6201,6 +6219,7 @@ ${code}
         b.append(el('span', 'ic', (FIND_LENS[f.lens] || ['•'])[0]), el('span', 't', f.title), el('span', 'st', st === 'taken' ? 'uzeto' : st === 'dropped' ? 'odbačeno' : f.id),
                  el('span', 'w', findOnLine(f) ? `${f.file.split('/').pop()}:${f.line}` : 'općenito, bez linije'));
         if (f.blocksApprove && st === 'open') b.append(el('span', 'b', 'blokira'));
+        if (findUnproven(f)) b.append(el('span', 'b', 'nije verificirano'));
         b.addEventListener('click', () => { rvv.sel = f.id; rvvRender(); });
         list.append(b);
       });
@@ -6294,6 +6313,7 @@ ${code}
     } else hd.append(el('span', 'rs-where', 'općenito na PR, bez linije'));
     if (posted && mine?.posted?.url) { const a = el('a', 'posted', `✓ na ${hostName()}u ↗`); a.href = mine.posted.url; a.target = '_blank'; a.rel = 'noopener'; hd.append(a); }
     card.append(hd);
+    if (findUnproven(f) && !posted) card.append(el('div', 'rs-warn', '⚠ Review ovaj nalaz nije verificirao: nitko nije potvrdio da posljedica stvarno nastaje. Prije slanja ga provjeri (✦ Provjeri spremne u Moji komentari) ili ga napiši kao pitanje.'));
     const ta = el('textarea');
     ta.rows = 7;
     ta.value = rvv.drafts[f.id] ?? mine?.text ?? f.draft ?? [f.title, f.short].filter(Boolean).join('\n');

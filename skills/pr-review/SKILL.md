@@ -143,6 +143,27 @@ Perspektive (`lenses/`):
   quick mod u svom fajlu.
 - `only <lens,...>` → samo navedene (npr. `/pr-review 42 only bugs,sigurnost`).
 
+## 2b. Provjera nalaza — med i high moraju stajati prije nego postanu komentar
+Perspektive traže sumnje; nalaz je tek ono što je provjereno. Kad se sve perspektive vrate, a prije merga:
+
+- **Koji idu na provjeru:** svaki med i high čiji dokaz nije izvršen (`⚠️ nije verificirano`, quick mod, ili samo "po analizi"),
+  i svaki nalaz čija posljedica ovisi o drugom nalazu ili o kodu izvan PR-a (submodul, paket, server).
+- **Kako:** jedan do tri subagenta (`general-purpose`, `run_in_background`), svaki s dijelom tih nalaza i **popisom svih
+  nalaza** (naslov, `file:line`, tvrdnja), da vidi ovisnosti. Mandat: pobiti nalaz. Za svaku tvrdnju iz nalaza i nacrta (što
+  se događa, u kojem slučaju, tko zove, koja vrijednost, "prije je bilo X") pročitaj pravi kod na PR headu i na bazi, uključujući
+  submodule i pakete, i zapiši `fajl:linija @ sha`. Ne zaključuj po imenima. Provjeri i drži li posljedica dok su drugi nalazi
+  neispravljeni (npr. "krivi ključ više" ne vrijedi dok se okruženje uopće ne šalje). Ograničenja sesije idu u brief doslovno.
+- **Presuda po nalazu:**
+  - **stoji** → dokaz `🔍 provjereno u kodu` s dokazima `fajl:linija`; nalaz ostaje.
+  - **djelomično** → nalaz i nacrt se prepišu na ono što stoji; tvrdnja koja ne stoji ili ovisi o drugom nalazu postaje
+    rečenica tipa "kad se popravi X, onda…" ili ispada.
+  - **ne stoji** → nalaz ispada; u izvještaju ostaje jedan redak "odbačeno nakon provjere: <zašto>".
+  - **ne da se provjeriti** (treba uređaj, server, produkcijske podatke) → nalaz pada na low i nacrt postaje pitanje autoru,
+    bez tvrdnje posljedice.
+- **Nacrt ne tvrdi više od dokaza.** Ni kod dokazanih nalaza (crveni test): svaka rečenica u nacrtu koju dokaz ne pokriva
+  (npr. "a s ovim fixom i X test prolazi", a u fix diffu X nema) se makne ili napiše kao prijedlog.
+- Nakon ovog koraka **nijedan med ili high nema `⚠️ nije verificirano`**.
+
 ## 3. Merge — dedup, rangiraj, kompozicija
 Kad se svi subagenti vrate:
 - **⚠️ DEDUP PROTIV POSTOJEĆIH KOMENTARA (obavezno, prvo).** Za svaki nalaz provjeri komentare iz snapshota: postoji li već
@@ -157,7 +178,8 @@ Kad se svi subagenti vrate:
   koja je pala na PR kodu je 🐛. U cijelom manifestu najviše 2 nova testa iz 🧪 (confirming testovi iz 🐛 se ne broje).
 - **Rangiraj po severity** (high → med → low), unutar iste razine po perspektivi. Označi stavku emojijem kuta (🐛🏛🧪🔒⚡📐🎯💬❓).
 - **Verify status** vidljiv: 🐛 `✅ dokazano crvenim testom`, 🧪 linija dokaza (`PR kod ✅ | revert/mutant ❌ ili ✅ | CI okolina …`),
-  sa stvarnim outputom, ili `⚠️ nije verificirano — razlog`. Zelen test sam po sebi nije dokaz.
+  sa stvarnim outputom, `🔍 provjereno u kodu` s `fajl:linija` iz koraka 2b, ili `⚠️ nije verificirano — razlog` (samo low).
+  Zelen test sam po sebi nije dokaz.
 - **Presuda** na vrhu: mergeati / ne + zašto (blokeri: high bug, otvoreni threadovi, CI, ne-approve).
 
 ## 4. Draft komentari (gated — NIŠTA se ne objavljuje automatski)
