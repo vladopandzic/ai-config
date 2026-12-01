@@ -1383,6 +1383,7 @@
   .code-row .gut .act-comment.has.ai-pending { color: var(--amb); background: color-mix(in srgb, var(--amb) 18%, transparent); border-color: color-mix(in srgb, var(--amb) 50%, transparent); }
   .ai-why { margin-top: 4px; color: var(--fg3); font: italic 12.5px/1.4 var(--sans); }
   #code-suggest-btn { color: var(--blue); }
+  body.has-findings #code-suggest-btn { color: var(--fg2); }
   .ai-suggest { margin-top: 8px; padding: 6px 10px; border-left: 2px dashed var(--blue); background: var(--blue-bg); }
   .ai-suggest-bar { display: flex; gap: 8px; margin-top: 6px; }
   .ai-suggest-bar button { padding: 3px 10px; border: 1px solid var(--rule2); background: var(--bg); color: var(--fg); font: 12.5px var(--sans); cursor: pointer; }
@@ -1646,6 +1647,16 @@
   .pr-head .lbl { font: 600 11px/1 var(--sans); padding: 4px 8px; border-radius: 10px; white-space: nowrap; border: 1px solid; }
   .pr-head .lbl.crit { color: var(--red); border-color: currentColor; background: var(--red-bg); }
   .pr-head .lbl.mid { color: var(--amb); border-color: currentColor; background: var(--amb-bg); }
+  .pr-head .lbl.low { color: var(--fg3); border-color: currentColor; }
+  .pr-head .find-pnl { border-color: var(--blue); }
+  .pr-head .find-pnl .todo-h { gap: 10px; }
+  .pr-head .find-pnl .why { padding: 10px 14px; border-bottom: 1px solid var(--rule); color: var(--fg2); font: 13px/1.45 var(--sans); }
+  .pr-head .find-pnl .todo button { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; background: none; color: var(--fg); text-align: left; cursor: pointer; font: 14px/1.4 var(--sans); }
+  .pr-head .find-pnl .todo button:hover { background: var(--bg2); }
+  .pr-head .find-pnl .todo small { display: block; color: var(--fg3); font: 12px/1.3 var(--mono); }
+  .pr-head .find-pnl .todo .taken .w, .pr-head .find-pnl .todo .dropped .w { color: var(--fg3); text-decoration: line-through; }
+  .pr-head .find-pnl .go { margin-left: auto; padding: 5px 12px; border: 1px solid var(--blue); border-radius: 4px; background: var(--blue); color: var(--bg); font: 600 12.5px/1 var(--sans); cursor: pointer; }
+  .pr-head .find-pnl .prog { color: var(--fg3); font: 12px/1 var(--mono); font-weight: 400; }
 
   .pr-head .chk-bar { display: flex; gap: 3px; padding: 0 16px 14px; }
   .pr-head .chk-bar i { flex: 1; height: 6px; border-radius: 1px; }
@@ -2306,7 +2317,10 @@
                     : fp.chg ? `${fp.chg} promijenjeno od tvog pregleda` : 'svi bitni pregledani',
                   act: all ? null : ['Nastavi →', () => rvNext()] });
     }
-    const ORDER = ['db', 'approvals', 'review', 'commits', 'nuget', 'ci'];
+    const pr = FIND.length ? findingsProgress() : null;
+    if (pr) list.push(pr.open ? { k: 'findings', s: 'warn', t: `${pr.open} ${pl(pr.open, 'nalaz reviewa čeka', 'nalaza reviewa čekaju', 'nalaza reviewa čeka')} odluku`, small: `uzeto ${pr.taken} · odbačeno ${pr.dropped}`, act: ['Kreni →', () => rvvShow()] }
+                     : { k: 'findings', s: 'ok', t: 'Sve nalaze reviewa si prošao', small: `uzeto ${pr.taken} · odbačeno ${pr.dropped}` });
+    const ORDER = ['findings', 'db', 'approvals', 'review', 'commits', 'nuget', 'ci'];
     return list.sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
   }
   function renderChecks() {
@@ -2379,6 +2393,40 @@
     v.className = 'verdict ' + (nb ? 'bad' : nw ? 'wait' : 'good');
     v.textContent = nb ? `✕ Spajanje je blokirano: ${first.join(' · ')}` : nw ? `◷ ${first.join(' · ')}` : '✓ Može se spojiti';
   }
+  function findingsProgress() {
+    const by = st => FIND.filter(f => findState(f) === st).length;
+    return { open: by('open'), taken: by('taken'), dropped: by('dropped') };
+  }
+  function refreshFindingsHome() {
+    const old = document.querySelector('.pr-head .find-pnl');
+    if (!old) return;
+    old.replaceWith(findingsPanel());
+    renderChecks();
+  }
+  function findingsPanel() {
+    const pnl = el('section', 'pnl find-pnl'), h = el('div', 'todo-h'), ol = el('ol', 'todo');
+    const pr = findingsProgress(), first = FIND.slice().sort((a, b) => (FIND_RANK[a.severity] ?? 3) - (FIND_RANK[b.severity] ?? 3)).find(f => findState(f) === 'open');
+    h.append(el('span', null, 'Nalazi reviewa'), el('span', 'prog', `uzeto ${pr.taken} · odbačeno ${pr.dropped} · otvoreno ${pr.open}`));
+    const go = el('button', 'go', first ? (pr.taken + pr.dropped ? 'Nastavi' : 'Kreni') : 'Pregledaj');
+    go.type = 'button';
+    go.addEventListener('click', () => rvvShow(first?.id));
+    h.append(go);
+    pnl.append(h);
+    if (FINDINGS.verdict?.why) pnl.append(el('div', 'why', FINDINGS.verdict.why));
+    const SEV_LABEL = { high: ['crit', 'ozbiljno'], med: ['mid', 'srednje'], low: ['low', 'sitno'] };
+    FIND.slice().sort((a, b) => (FIND_RANK[a.severity] ?? 3) - (FIND_RANK[b.severity] ?? 3)).forEach(f => {
+      const st = findState(f), li = el('li', st), b = el('button'), w = el('span', 'w', f.title);
+      const [cls, label] = SEV_LABEL[f.severity] || SEV_LABEL.low;
+      b.type = 'button';
+      w.append(el('small', null, findOnLine(f) ? `${f.file.split('/').pop()}:${f.line}` : 'općenito'));
+      b.append(el('span', null, (FIND_LENS[f.lens] || ['•'])[0]), w, el('span', 'lbl ' + cls, st === 'taken' ? 'uzeto' : st === 'dropped' ? 'odbačeno' : label));
+      b.addEventListener('click', () => rvvShow(f.id));
+      li.append(b);
+      ol.append(li);
+    });
+    pnl.append(ol);
+    return pnl;
+  }
   function renderPrHead() {
     const head = document.querySelector('header.pr-head');
     if (!head) return;
@@ -2393,6 +2441,7 @@
     if (P.author) eb.append(el('span', null, '·'), el('span', 'av', initials(P.author)), el('span', null, personName(P.author)));
     main.append(eb, el('h1', null, title));
     if (lead) main.append(el('p', 'lead', lead));
+    if (FIND.length) main.append(findingsPanel());
     const watch = [...(document.querySelector('.watch')?.querySelectorAll(':scope > li') || [])];
     watch.forEach((li, i) => { li.id = `paziti-${i + 1}`; });
     if (watch.length) {
@@ -2858,6 +2907,7 @@
     if (view) renderView(null, drawer.scrollTop);
     if (mode === 'pregled') renderOverview();
     if (rvvIsOpen()) rvvRender();
+    refreshFindingsHome();
   }
   function findingView(f, take) {
     const st = findState(f), [ic, lensName] = FIND_LENS[f.lens] || ['•', f.lens || 'nalaz'];
@@ -3160,6 +3210,7 @@
     b.addEventListener('click', e => { e.stopPropagation(); postOpen(); });
     return b;
   }  function renderMine() {
+    refreshFindingsHome();
     if (view) renderView(null, drawer.scrollTop);
     if (mode === 'pregled') renderOverview();
     if (rvvIsOpen()) rvvRender();
@@ -6123,7 +6174,11 @@ ${code}
         list.append(b);
       });
     });
-    if (!shown.length) list.append(el('div', 'rvw-empty', rvv.show === 'open' ? 'Sve otvorene nalaze si prošao.' : 'Ništa za ovaj filter.'));
+    if (!shown.length) {
+      const empty = el('div', 'rvw-empty', rvv.show === 'open' ? 'Sve otvorene nalaze si prošao.' : 'Ništa za ovaj filter.');
+      if (rvv.show === 'open' && postCanSend() && FIND.some(f => findState(f) === 'taken')) { empty.append(el('br'), postButton()); }
+      list.append(empty);
+    }
     const f = FIND.find(x => x.id === rvv.sel);
     const detailTop = rvv.detailFor === rvv.sel ? rvvEl.querySelector('.rvw-detail')?.scrollTop || 0 : 0;
     rvv.detailFor = rvv.sel;
@@ -8056,6 +8111,12 @@ ${code}
   setAiNotes(saved.aiNotesInline === true);
   roundDismissOldDrafts();
   setFindings(saved.findingsInline !== false);
+  document.body.classList.toggle('has-findings', FIND.length > 0);
+  if (FIND.length) {
+    const suggest = document.getElementById('code-suggest-btn');
+    suggest.textContent = '✦ Dodatni komentari';
+    suggest.title = 'Glavni su nalazi reviewa. Ovo traži od Claudea još usputnih komentara za ovaj fajl, bez onoga što review već kaže.';
+  }
   refreshMyCount();
   // A PR without screens (API-only, desktop app not captured) or without background work just hides that tab.
   const paneHasContent = {
@@ -8069,6 +8130,7 @@ ${code}
     if (START_RV && FIND.length) { document.querySelector('.rv-welcome')?.remove(); rvvShow(); return; }
     if (pgvOfHash(START_HASH)) { document.querySelector('.rv-welcome')?.remove(); pgvShow(pgvOfHash(START_HASH)); return; }
     if (!START_HASH && roundForMeCount()) { document.querySelector('.rv-welcome')?.remove(); pgvShow('round'); return; }
+    if (!START_HASH && FIND.some(f => findState(f) === 'open')) { document.querySelector('.rv-welcome')?.remove(); rvvShow(); return; }
     const m = START_HASH.slice(1).match(/^(dashboard|files|ekrani|iza)(?:\?(.*))?$/);
     if (!m || !document.body.classList.contains('ed')) return;
     const q = {};
