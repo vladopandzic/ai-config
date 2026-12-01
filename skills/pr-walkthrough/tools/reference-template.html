@@ -6363,6 +6363,12 @@ ${code}
     return out;
   }
   const rvvCanTake = f => findOnLine(f) && !!SRC.files?.[f.file];
+  // only the comment itself: the text the AI marked with <komentar>, else the longest part between --- lines
+  function rvvCommentPart(answer) {
+    const marked = [...answer.matchAll(/<komentar>([\s\S]*?)<\/komentar>/g)].pop();
+    if (marked) return marked[1].trim();
+    return answer.split(/^\s*---\s*$/m).map(part => part.trim()).sort((a, b) => b.length - a.length)[0];
+  }
   function rvvUseAnswer(f, text) {
     if (findState(f) === 'dropped') findSet(f, null);
     if (!rvvKeep(f, text)) return;
@@ -6397,10 +6403,10 @@ ${code}
     const lines = findOnLine(f) ? linesOf(f.file, f.side || 'head') : null;
     const from = lines ? Math.max(1, f.line - 15) : 0, to = lines ? Math.min(lines.length, f.line + 15) : 0;
     const code = lines ? lines.slice(from - 1, to).map((l, i) => `${from + i}${from + i === f.line ? ' >' : '  '} ${l}`).join('\n') : '';
-    const mine = Object.values(saved.comments).find(c => c.finding === f.id);
+    const mine = Object.values(saved.comments).find(c => c.finding === f.id) || saved.generals[f.id];
     const asked = (rvv.chat[f.id] || []).filter(m => m.who === 'me').slice(-4, -1).map(m => '- ' + m.text);
     return [
-      `Pitanje iz pogleda Code review u touru. Nalaz je napravio /pr-review (perspektiva "${f.lens}") na commitu ${String(FINDINGS.head || META.head || '').slice(0, 7)}; može biti kriv, pa ga provjeri u kodu prije nego se složiš. Odgovaraj na hrvatskom, kratko i konkretno.`,
+      `Pitanje iz pogleda Code review u touru. Nalaz je napravio /pr-review (perspektiva "${f.lens}") na commitu ${String(FINDINGS.head || META.head || '').slice(0, 7)}; može biti kriv, pa ga provjeri u kodu prije nego se složiš. Odgovaraj na hrvatskom, kratko i konkretno. Kad predlažeš tekst komentara za PR, stavi samo taj tekst između <komentar> i </komentar>, a svoje napomene o njemu izvan toga, jer gumb uzima samo ono između.`,
       `Nalaz (JSON): ${JSON.stringify(rest)}`,
       draft ? `Nacrt komentara za PR:\n${draft}` : '',
       code ? `Kod oko ${f.file}:${f.line} (> je linija nalaza):\n${code}` : '',
@@ -6452,12 +6458,12 @@ ${code}
       else {
         w.append(el('span', 'who', '✦ AI'));
         const a = el('div', 'a');
-        a.innerHTML = askMd(m.text || '');
+        a.innerHTML = askMd((m.text || '').replace(/<\/?komentar>/g, ''));
         w.append(a);
         if (m.err) w.append(el('div', 'err', m.err));
         if (m.status) w.append(el('div', 'st', m.status));
         if (m.text && !m.status && !rvvMine(f)?.posted) {
-          const use = dbBtn('use', 'Uzmi ovaj odgovor kao moj komentar', 'Ovaj tekst odmah postaje tvoj komentar na ovaj nalaz (vidiš ga u Moji komentari); gore ga možeš još urediti', () => rvvUseAnswer(f, m.text));
+          const use = dbBtn('use', 'Uzmi ovaj odgovor kao moj komentar', 'Ovaj tekst odmah postaje tvoj komentar na ovaj nalaz (vidiš ga u Moji komentari); gore ga možeš još urediti', () => rvvUseAnswer(f, rvvCommentPart(m.text)));
           w.append(use);
         }
       }
