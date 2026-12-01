@@ -45,6 +45,16 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+if sys.platform == 'win32':
+    # Started at sign-in by pythonw, the helper has no console, so every git or claude it runs would open its own window.
+    _start_process = subprocess.Popen.__init__
+
+    def _start_process_without_window(self, *args, **kwargs):
+        kwargs.setdefault('creationflags', subprocess.CREATE_NO_WINDOW)
+        _start_process(self, *args, **kwargs)
+
+    subprocess.Popen.__init__ = _start_process_without_window
+
 HOME = pathlib.Path.home() / '.pr-walkthrough'
 KEY_FILE = HOME / 'ask-key'
 SESSIONS_FILE = HOME / 'sessions.json'
