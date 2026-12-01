@@ -815,9 +815,7 @@
   .rvw-code .hit { background: color-mix(in srgb, var(--mk) 16%, transparent); }
   .rvw-detail .finding { margin: 0 0 12px; }
   .rvw-detail .my-comment { margin: 0 0 12px; }
-  .rvw-detail .rvw-gen { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--blue); border-left-width: 3px; }
-  .rvw-gen textarea { width: 100%; min-height: 150px; margin: 4px 0 8px; padding: 8px 10px; border: 1px solid var(--rule2); background: var(--bg); color: var(--fg); font: 13px/1.5 var(--mono); resize: vertical; box-sizing: border-box; }
-  .rvw-gen .fd-hint { color: var(--fg3); font: 12px var(--sans); align-self: center; }
+  .rvw-send.flash { outline: 2px solid var(--blue); outline-offset: 2px; }
   .rvw-detail .my-comment-head .posted { margin-left: 8px; font: normal 600 10.5px/1 var(--mono); color: var(--add); text-transform: none; letter-spacing: 0; }
   .rvw-detail { display: flex; flex-direction: column; }
   .rvw-ai { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 14px; padding: 12px 0 0; border-top: 1px solid var(--rule2); }
@@ -3473,9 +3471,8 @@
       saved.comments[key] = { file, side: side || 'head', line: n, code, text, panel: lastCode, panelTitle: document.getElementById('code-title').textContent, at: new Date().toISOString(), ...(finding ? { finding } : {}), ...sentBefore };
       store.save(saved); renderView(n);
       if (finding) { syncTreeMarks(); syncActBar(); }
-      rvvReturn(fromFinding);
     });
-    cancel.addEventListener('click', () => { ed.remove(); row.classList.remove('editing'); if (shown) shown.hidden = false; rvvReturn(fromFinding); });
+    cancel.addEventListener('click', () => { ed.remove(); row.classList.remove('editing'); if (shown) shown.hidden = false; });
     ta.addEventListener('keydown', e => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       if (mod && k === 'b') { e.preventDefault(); e.stopPropagation(); wrap('b'); }
@@ -5514,7 +5511,7 @@ ${code}
   /* ===== Code review: nalazi kao zaseban pogled (lista po težini lijevo, nalaz s kodom desno); kod se otvara u istom tabu ===== */
   const rvvEl = document.getElementById('rvv');
   const RV_ASK_KEY = PR_KEY + ':rvask';
-  const rvv = { sel: null, idx: 0, show: 'open', lens: null, takeId: null, busy: false, ctrl: null, q: '', chat: dbStore(RV_ASK_KEY, {}) , drafts: {}, askOpen: null, whyOpen: false };
+  const rvv = { sel: null, idx: 0, show: 'open', lens: null, busy: false, ctrl: null, q: '', chat: dbStore(RV_ASK_KEY, {}) , drafts: {}, askOpen: null, whyOpen: false };
   const RV_SEV = [['high', 'High · kritično'], ['med', 'Med · srednje'], ['low', 'Low · sitnice i pitanja']];
   /* ===== Moji komentari, Na što paziti, AI objašnjenja: svaka je svoja stranica sa svojim URL-om, kao Code review ===== */
   const pgv = { kind: 'mine', sel: {}, show: 'all', roundShow: 'me', roundEdit: null };
@@ -6365,37 +6362,15 @@ ${code}
     return out;
   }
   const rvvCanTake = f => findOnLine(f) && !!SRC.files?.[f.file];
-  // a general finding has no line, so its comment is written right here and kept in saved.generals
-  function rvvTakeGeneral(f, text) {
-    rvv.editGeneral = f.id;
-    rvv.generalDraft = text || saved.generals[f.id]?.text || f.draft || [f.title, f.short].filter(Boolean).join('\n');
+  function rvvUseAnswer(f, text) {
+    rvv.drafts[f.id] = text;
+    if (findState(f) === 'dropped') findSet(f, null);
     rvvRender();
-    setTimeout(() => document.querySelector('#rvv .rvw-gen textarea')?.focus(), 0);
-  }
-  function rvvGeneralEditor(f) {
-    const box = el('div', 'comment-editor rvw-gen'), ta = el('textarea'), bar = el('div', 'comment-editor-bar');
-    ta.rows = 8;
-    ta.value = rvv.editGeneral === f.id && rvv.generalDraft != null ? rvv.generalDraft : saved.generals[f.id]?.text || f.draft || '';
-    ta.addEventListener('input', () => { rvv.generalDraft = ta.value; });
-    const save = el('button', 'primary', 'Spremi'), cancel = el('button', null, 'Odustani');
-    save.type = cancel.type = 'button';
-    save.addEventListener('click', () => {
-      const text = ta.value.trim();
-      if (!text) { ta.focus(); return; }
-      saved.generals[f.id] = { text, at: new Date().toISOString() };
-      store.save(saved);
-      rvv.editGeneral = rvv.generalDraft = null;
-      syncActBar();
-      rvvRender();
-    });
-    cancel.addEventListener('click', () => { rvv.editGeneral = rvv.generalDraft = null; rvvRender(); });
-    ta.addEventListener('keydown', e => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); save.click(); }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); }
-    });
-    bar.append(save, cancel, el('span', 'fd-hint', 'Općeniti komentar na PR (bez linije) · Ctrl+Enter sprema'));
-    box.append(el('div', 'my-comment-head', 'Tvoj komentar iz ovog nalaza'), ta, bar);
-    return box;
+    const card = document.querySelector('#rvv .rvw-send');
+    card?.scrollIntoView({ block: 'nearest' });
+    card?.classList.add('flash');
+    card?.querySelector('textarea')?.focus();
+    setTimeout(() => card?.classList.remove('flash'), 1200);
   }
   function rvvToCode(f) {
     rvvClose();
@@ -6407,26 +6382,6 @@ ${code}
     chip.title = 'Natrag na listu nalaza (' + f.id + ')';
     chip.addEventListener('click', () => rvvShow(f.id));
     document.body.append(chip);
-  }
-  // "Uzmi" from the review page: write the comment in the code, then Spremi or Odustani comes back to the next finding
-  function rvvTake(f, text) {
-    const side = f.side || 'head';
-    rvv.takeId = f.id;
-    rvvToCode(f);
-    // the first open of the code panel can take a moment, so wait for the row rather than a fixed delay
-    const started = Date.now();
-    const tryOpen = () => {
-      const row = document.querySelector(`#code-rows .code-row[data-ln="${f.line}"]`);
-      if (!row) { if (Date.now() - started < 3000) setTimeout(tryOpen, 100); return; }
-      openEditor(row, ckey(f.file, side, f.line), f.file, side, f.line, linesOf(f.file, side)?.[f.line - 1] || '', text ? { ...f, draft: text } : f);
-      row.scrollIntoView({ block: 'center' });
-    };
-    setTimeout(tryOpen, 100);
-  }
-  function rvvReturn(fromFinding) {
-    if (!fromFinding || rvv.takeId !== fromFinding.id) return;
-    rvv.takeId = null;
-    setTimeout(() => rvvShow(), 120);
   }
   /* AI o nalazu: isti pomoćnik i Claude sesija kao "Pitaj Claude" u kodu; razgovor se pamti po nalazu */
   function rvvSuggest(f) {
@@ -6500,8 +6455,8 @@ ${code}
         w.append(a);
         if (m.err) w.append(el('div', 'err', m.err));
         if (m.status) w.append(el('div', 'st', m.status));
-        if (m.text && !m.status && (rvvCanTake(f) || !findOnLine(f))) {
-          const use = dbBtn('use', 'Uzmi ovaj odgovor kao moj komentar', 'Otvori editor s ovim tekstom', () => rvvCanTake(f) ? rvvTake(f, m.text) : rvvTakeGeneral(f, m.text));
+        if (m.text && !m.status && !rvvMine(f)?.posted) {
+          const use = dbBtn('use', 'Stavi ovaj odgovor u moj komentar', 'Upiše ovaj tekst u "Komentar koji šalješ"; doradi ga i klikni Uzmi',() => rvvUseAnswer(f, m.text));
           w.append(use);
         }
       }
@@ -7215,7 +7170,7 @@ ${code}
       if (n) b.append(el('span', 'badge' + (cls ? ' ' + cls : ''), String(n)));
     };
     badge('watch', document.querySelectorAll('[id^="paziti-"]').length, 'red');
-    badge('mine', myComments().length);
+    badge('mine', myComments().length + myGenerals().length);
     badge('round', roundForMeCount(), 'red');
     const findOpenNow = FIND.filter(f => findState(f) === 'open');
     badge('review', findOpenNow.length, findOpenNow.some(f => f.severity === 'high') ? 'red' : '');
