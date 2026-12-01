@@ -782,6 +782,31 @@
   .round-reply .my-comment { margin: 0; }
   .rvw-empty { padding: 24px 14px; color: var(--fg3); font: 13.5px var(--sans); }
   .rvw-detail { overflow: auto; padding: 14px 20px 0; }
+  .rvw-top { margin-bottom: 10px; }
+  .rvw-top .fd-title { margin-top: 4px; font: 600 17px/1.35 var(--sans); }
+  .rvw-send { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--blue); border-radius: 6px; background: color-mix(in srgb, var(--blue) 5%, var(--bg)); }
+  .rvw-send.taken { border-color: var(--add); background: color-mix(in srgb, var(--add) 6%, var(--bg)); }
+  .rvw-send.dropped { border-color: var(--rule2); background: var(--bg2); opacity: .8; }
+  .rvw-send .rs-hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; font: 13px/1.3 var(--sans); }
+  .rvw-send .rs-hd b { font-size: 14px; }
+  .rvw-send .rs-where { color: var(--fg3); }
+  .rvw-send .posted { margin-left: auto; color: var(--add); }
+  .rvw-send textarea { width: 100%; box-sizing: border-box; min-height: 130px; padding: 10px 12px; border: 1px solid var(--rule2); border-radius: 4px; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); resize: vertical; }
+  .rvw-send textarea:read-only { color: var(--fg2); background: var(--bg2); }
+  .rvw-send .rs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .rvw-send .rs-bar button { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid var(--rule2); border-radius: 4px; background: var(--bg); color: var(--fg); font: 600 13.5px/1 var(--sans); cursor: pointer; }
+  .rvw-send .rs-bar button.primary { border-color: var(--add); background: var(--add); color: #fff; }
+  .rvw-send .rs-bar button.ghost { border-color: transparent; background: none; color: var(--fg2); }
+  .rvw-send .rs-bar kbd { padding: 1px 5px; border: 1px solid currentColor; border-radius: 3px; font: 11px/1.2 var(--mono); opacity: .7; }
+  .rvw-send .rs-note { color: var(--fg3); font: 12.5px var(--sans); }
+  .rvw-why { margin: 12px 0 4px; border: 1px solid var(--rule2); border-radius: 6px; }
+  .rvw-why > summary { padding: 9px 12px; cursor: pointer; color: var(--blue); font: 600 13.5px var(--sans); }
+  .rvw-why-b { padding: 0 14px 12px; font: 14px/1.5 var(--sans); }
+  .rvw-why-b h4 { margin: 12px 0 4px; font: 600 13px var(--sans); color: var(--fg2); }
+  .rvw-why-b pre { overflow-x: auto; padding: 8px 10px; border: 1px solid var(--rule2); border-radius: 4px; background: var(--bg2); font: 12.5px/1.5 var(--mono); }
+  .rvw-askbtn { align-self: flex-start; margin: 8px 0 16px; padding: 7px 12px; border: 1px solid var(--rule2); border-radius: 4px; background: var(--bg); color: var(--blue); font: 13.5px var(--sans); cursor: pointer; }
+  .rvw-sendall { margin-left: 8px; padding: 6px 12px; border: 1px solid var(--rule2); border-radius: 4px; background: var(--bg); color: var(--fg3); font: 600 13px var(--sans); }
+  .rvw-sendall.on { border-color: var(--blue); background: var(--blue); color: var(--bg); cursor: pointer; }
   .rvw-where { margin: 0 0 6px; font: 12.5px var(--mono); }
   .rvw-where .link-btn { color: var(--blue); }
   .rvw-code { margin: 0 0 12px; overflow-x: auto; border: 1px solid var(--rule2); border-radius: 4px; background: var(--bg2); font: 12.5px/1.55 var(--mono); }
@@ -5488,7 +5513,7 @@ ${code}
   /* ===== Code review: nalazi kao zaseban pogled (lista po težini lijevo, nalaz s kodom desno); kod se otvara u istom tabu ===== */
   const rvvEl = document.getElementById('rvv');
   const RV_ASK_KEY = PR_KEY + ':rvask';
-  const rvv = { sel: null, idx: 0, show: 'open', lens: null, takeId: null, busy: false, ctrl: null, q: '', chat: dbStore(RV_ASK_KEY, {}) };
+  const rvv = { sel: null, idx: 0, show: 'open', lens: null, takeId: null, busy: false, ctrl: null, q: '', chat: dbStore(RV_ASK_KEY, {}) , drafts: {}, askOpen: null, whyOpen: false };
   const RV_SEV = [['high', 'High · kritično'], ['med', 'Med · srednje'], ['low', 'Low · sitnice i pitanja']];
   /* ===== Moji komentari, Na što paziti, AI objašnjenja: svaka je svoja stranica sa svojim URL-om, kao Code review ===== */
   const pgv = { kind: 'mine', sel: {}, show: 'all', roundShow: 'me', roundEdit: null };
@@ -6136,7 +6161,6 @@ ${code}
       head.append(vd);
     }
     if (findStale) head.append(el('em', 'fd-moved', `review @${FINDINGS.head.slice(0, 7)}`));
-    if (postCanSend()) head.append(postButton());
     const filters = el('div', 'rvw-filters');
     const count = st => FIND.filter(f => st === 'all' || findState(f) === st).length;
     [['open', 'otvoreni'], ['taken', 'uzeti'], ['dropped', 'odbačeni'], ['all', 'svi']].forEach(([k, label]) => {
@@ -6155,8 +6179,16 @@ ${code}
       filters.append(b);
     });
     head.append(filters);
-    const shown = FIND.filter(f => (rvv.show === 'all' || findState(f) === rvv.show) && (!rvv.lens || f.lens === rvv.lens))
-      .sort((a, b) => (FIND_RANK[a.severity] ?? 3) - (FIND_RANK[b.severity] ?? 3));
+    if (postCanSend()) {
+      const takenUnsent = FIND.filter(f => findState(f) === 'taken' && !(rvvMine(f)?.posted || saved.findings[f.id] === 'posted')).length;
+      const send = el('button', 'rvw-sendall' + (takenUnsent ? ' on' : ''), `Pošalji uzete (${takenUnsent})`);
+      send.type = 'button';
+      send.disabled = !takenUnsent;
+      send.title = 'Otvori popis za slanje na ' + hostName() + '; prije slanja još biraš što ide. Ništa ne ide bez tvog klika.';
+      send.addEventListener('click', e => { e.stopPropagation(); postOpen(); });
+      head.append(send);
+    }
+    const shown = rvvShownList();
     if (!shown.some(f => f.id === rvv.sel)) rvv.sel = shown[Math.min(rvv.idx, shown.length - 1)]?.id || null;
     rvv.idx = Math.max(0, shown.findIndex(f => f.id === rvv.sel));
     const body = el('div', 'rvw-body'), list = el('div', 'rvw-list'), detail = el('div', 'rvw-detail');
@@ -6201,42 +6233,134 @@ ${code}
     }
     return code;
   }
-  function rvvDetail(f) {
-    const out = [], side = f.side || 'head';
+  function rvvMine(f) { return Object.values(saved.comments).find(c => c.finding === f.id) || saved.generals[f.id] || null; }
+  function rvvShownList() {
+    return FIND.filter(f => (rvv.show === 'all' || findState(f) === rvv.show) && (!rvv.lens || f.lens === rvv.lens))
+      .sort((a, b) => (FIND_RANK[a.severity] ?? 3) - (FIND_RANK[b.severity] ?? 3));
+  }
+  // after a decision: the next finding still open, after this one in the list, else the first open one
+  function rvvAdvance(f) {
+    const all = rvvShownList().length ? rvvShownList() : FIND;
+    const order = FIND.slice().sort((a, b) => (FIND_RANK[a.severity] ?? 3) - (FIND_RANK[b.severity] ?? 3));
+    const from = order.findIndex(x => x.id === f.id);
+    const next = [...order.slice(from + 1), ...order.slice(0, from)].find(x => findState(x) === 'open' && all.includes(x));
+    rvv.sel = next?.id || rvv.sel;
+    rvvRender();
+  }
+  function rvvStep(dir) {
+    const list = rvvShownList(), i = list.findIndex(x => x.id === rvv.sel);
+    const next = list[Math.min(list.length - 1, Math.max(0, i + dir))];
+    if (next) { rvv.sel = next.id; rvvRender(); }
+  }
+  // Uzmi: the text in the box becomes my comment, on the finding's line when the page has that file, else a general one
+  function rvvKeep(f, text) {
+    text = (text || '').trim();
+    if (!text) return false;
+    delete rvv.drafts[f.id];
+    const at = new Date().toISOString(), side = f.side || 'head';
+    const old = rvvMine(f);
+    if (old?.posted) return false;
+    if (rvvCanTake(f)) {
+      const key = ckey(f.file, side, f.line), other = saved.comments[key];
+      const mergedText = other && other.finding !== f.id ? `${other.text}\n\n${text}` : text;
+      saved.comments[key] = { ...(other || {}), file: f.file, side, line: f.line, code: linesOf(f.file, side)?.[f.line - 1] || '', text: mergedText, panel: other?.panel ?? null, panelTitle: other?.panelTitle || '', at, finding: f.id };
+    } else {
+      const where = findOnLine(f) ? `re: ${f.file}:${f.line}\n\n` : '';
+      saved.generals[f.id] = { ...(saved.generals[f.id] || {}), text: old ? text : where + text, at };
+    }
+    delete saved.findings[f.id];
+    store.save(saved);
+    syncTreeMarks();
+    syncActBar();
+    refreshFindingsHome();
+    return true;
+  }
+  function rvvUnkeep(f) {
+    const mine = rvvMine(f);
+    if (mine?.posted) return;
+    Object.keys(saved.comments).forEach(k => { if (saved.comments[k].finding === f.id) delete saved.comments[k]; });
+    delete saved.generals[f.id];
+    findSet(f, null);
+  }
+  function rvvSendCard(f) {
+    const st = findState(f), mine = rvvMine(f), posted = !!(mine?.posted || saved.findings[f.id] === 'posted');
+    const card = el('div', `rvw-send ${st}`), hd = el('div', 'rs-hd');
+    hd.append(el('b', null, posted ? 'Poslano' : st === 'taken' ? 'Uzeto: ovo ide na PR' : st === 'dropped' ? 'Odbačeno: ne šalje se' : 'Komentar koji šalješ'));
     if (findOnLine(f)) {
-      const where = el('div', 'rvw-where'), go = el('button', 'link-btn', `${f.file}:${f.line} ↗`);
+      const go = el('button', 'link-btn', `${f.file.split('/').pop()}:${f.line} ↗`);
       go.type = 'button';
-      go.title = 'Otvori u kodu';
+      go.title = 'Otvori liniju u kodu';
       go.addEventListener('click', () => rvvToCode(f));
-      where.append(go);
-      out.push(where);
-      const code = rvwSnippet(f.file, side, f.line);
-      if (code) out.push(code);
+      hd.append(el('span', 'rs-where', rvvCanTake(f) ? 'na liniji' : 'općenito, s oznakom linije'), go);
+    } else hd.append(el('span', 'rs-where', 'općenito na PR, bez linije'));
+    if (posted && mine?.posted?.url) { const a = el('a', 'posted', `✓ na ${hostName()}u ↗`); a.href = mine.posted.url; a.target = '_blank'; a.rel = 'noopener'; hd.append(a); }
+    card.append(hd);
+    const ta = el('textarea');
+    ta.rows = 7;
+    ta.value = rvv.drafts[f.id] ?? mine?.text ?? f.draft ?? [f.title, f.short].filter(Boolean).join('\n');
+    ta.readOnly = posted || st === 'dropped';
+    ta.addEventListener('input', () => { rvv.drafts[f.id] = ta.value; });
+    card.append(ta);
+    const bar = el('div', 'rs-bar'), btn = (label, cls, key, act) => {
+      const b = el('button', cls, label);
+      b.type = 'button';
+      if (key) b.append(el('kbd', null, key));
+      b.addEventListener('click', act);
+      bar.append(b);
+      return b;
+    };
+    if (posted) bar.append(el('span', 'rs-note', 'Komentar je na PR-u; izmjene radiš tamo.'));
+    else if (st === 'dropped') btn('Vrati među otvorene', null, null, () => findSet(f, null));
+    else if (st === 'taken') {
+      btn('Spremi izmjenu', 'primary', null, () => { if (rvvKeep(f, ta.value)) rvvRender(); });
+      btn('Vrati među otvorene', null, null, () => rvvUnkeep(f));
+      bar.append(el('span', 'rs-note', 'Ide u „Pošalji uzete”.'));
+    } else {
+      btn('Uzmi', 'primary', 'U', () => { if (rvvKeep(f, ta.value)) rvvAdvance(f); else ta.focus(); });
+      btn('Odbaci', null, 'O', () => { delete rvv.drafts[f.id]; saved.findings[f.id] = 'dropped'; store.save(saved); syncTreeMarks(); syncActBar(); refreshFindingsHome(); rvvAdvance(f); });
+      btn('Preskoči', 'ghost', 'J', () => rvvStep(1));
+      bar.append(el('span', 'rs-note', 'Ctrl+Enter = Uzmi'));
     }
-    const mine = Object.values(saved.comments).find(c => c.finding === f.id) || saved.generals[f.id];
-    if (rvv.editGeneral === f.id) out.push(rvvGeneralEditor(f));
-    else if (mine) {
-      const box = el('div', 'my-comment'), text = el('div', 'my-comment-text'), head = el('div', 'my-comment-head', 'Tvoj komentar iz ovog nalaza');
-      text.innerHTML = commentMd(mine.text);
-      if (mine.posted) {
-        const a = el('a', 'posted', `✓ na ${hostName()}u ↗`);
-        a.href = mine.posted.url; a.target = '_blank'; a.rel = 'noopener';
-        head.append(a);
-      }
-      if (saved.generals[f.id] && !mine.posted) {
-        const edit = el('button', 'link-btn', 'uredi'), del = el('button', 'mc-del', '×');
-        edit.type = del.type = 'button';
-        del.title = 'Makni komentar (nalaz se vrati među otvorene)';
-        edit.addEventListener('click', () => { rvv.editGeneral = f.id; rvvRender(); });
-        del.addEventListener('click', () => { delete saved.generals[f.id]; store.save(saved); syncActBar(); rvvRender(); });
-        head.append(edit, del);
-      }
-      box.append(head, text);
-      out.push(box);
+    ta.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); bar.querySelector('button.primary')?.click(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ta.blur(); }
+    });
+    card.append(bar);
+    return card;
+  }
+  function rvvWhy(f) {
+    const d = el('details', 'rvw-why'), body = el('div', 'rvw-why-b');
+    d.open = !!rvv.whyOpen;
+    d.addEventListener('toggle', () => { rvv.whyOpen = d.open; });
+    d.append(el('summary', null, 'Zašto je ovo nalaz'));
+    if (f.short) body.append(el('p', 'fd-short', f.short));
+    const part = (label, fill) => { body.append(el('h4', null, label)); fill(body); };
+    if (f.plain?.length) part('Korak po korak', b => { const ol = el('ol'); f.plain.forEach(x => ol.append(el('li', null, x))); b.append(ol); });
+    if (f.fix) part('Fix', b => b.append(el('p', null, f.fix)));
+    if (f.proof?.text || f.proof?.output) part('Dokaz', b => { if (f.proof.text) b.append(el('p', null, f.proof.text)); if (f.proof.output) b.append(el('pre', null, f.proof.output)); });
+    if (findOnLine(f)) { const code = rwvSnippetOrNull(f); if (code) part('Kod', b => b.append(code)); }
+    d.append(body);
+    return d;
+  }
+  const rwvSnippetOrNull = f => rvwSnippet(f.file, f.side || 'head', f.line);
+  function rvvDetail(f) {
+    const [ic, lensName] = FIND_LENS[f.lens] || ['•', f.lens || 'nalaz'];
+    const top = el('div', `rvw-top sev-${f.severity || 'low'}`), meta = el('div', 'fd-head');
+    meta.append(el('span', 'fd-ic', ic), el('b', null, lensName), el('span', 'fd-sev', (f.severity || '').toUpperCase()));
+    if (FIND_PROOF[f.proof?.status]) meta.append(el('span', 'fd-proof ' + f.proof.status, FIND_PROOF[f.proof.status]));
+    if (f.changed) meta.append(el('em', 'fd-moved', 'kod promijenjen nakon reviewa'));
+    else if (findStale && !findMapped) meta.append(el('em', 'fd-moved', `review @${FINDINGS.head.slice(0, 7)}, linija možda ne stoji`));
+    if (f.blocksApprove) meta.append(el('em', 'fd-block', 'blokira approve'));
+    top.append(meta, el('div', 'fd-title', f.title || ''));
+    const out = [top, rvvSendCard(f), rvvWhy(f)];
+    const chatOpen = rvv.askOpen === f.id || (rvv.chat[f.id] || []).length > 0;
+    if (chatOpen) out.push(...rvvAi(f));
+    else {
+      const ask = el('button', 'rvw-askbtn', '✦ Pitaj AI o ovom nalazu');
+      ask.type = 'button';
+      ask.addEventListener('click', () => { rvv.askOpen = f.id; rvvRender(); setTimeout(() => document.querySelector('#rvv .db-aif textarea')?.focus(), 0); });
+      out.push(ask);
     }
-    const card = findingView(f, rvvCanTake(f) ? () => rvvTake(f) : !findOnLine(f) ? () => rvvTakeGeneral(f) : null);
-    card.querySelectorAll('details').forEach(d => { d.open = true; });
-    out.push(card, ...rvvAi(f));
     return out;
   }
   const rvvCanTake = f => findOnLine(f) && !!SRC.files?.[f.file];
@@ -7847,6 +7971,13 @@ ${code}
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && dbIsOpen() && !(e.target.closest && e.target.closest('input, textarea'))) { dbClose(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.key === 'Escape' && rvvIsOpen() && !(e.target.closest && e.target.closest('input, textarea'))) { rvvClose(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (rvvIsOpen() && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest('input, textarea, select'))) {
+      const k = e.key.toLowerCase(), bar = document.querySelector('#rvv .rs-bar');
+      const pick = label => [...(bar?.querySelectorAll('button') || [])].find(b => b.firstChild?.textContent === label);
+      const act = k === 'u' ? pick('Uzmi') : k === 'o' ? pick('Odbaci') : null;
+      if (act) { act.click(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (k === 'j' || k === 'k') { rvvStep(k === 'j' ? 1 : -1); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    }
     if (e.key === 'Escape' && pgvIsOpen() && !(e.target.closest && e.target.closest('input, textarea'))) { pgvClose(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (!zk.open || (e.target.closest && e.target.closest('input, textarea'))) return;
     if (e.key === 'Escape') zkClose();
