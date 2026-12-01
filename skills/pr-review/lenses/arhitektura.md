@@ -47,5 +47,7 @@ Ako ne možeš potvrditi posljedicu iz koda, spusti sigurnost ("nisam siguran pr
 4. **Prijedlog smjera** — alternativa, bez pisanja cijele implementacije.
 5. **severity**: high (prisiljava bolnu migraciju/rework ili krši globalnu konvenciju sa side-efektima) · med (coupling ili duplikacija s konkretnim troškom) · low (strukturni nit vrijedan spomena).
 
-Bez confirming testa (arhitektura se ne dokazuje crvenim testom) — ali **provjeri u kodu**. Bez nalaza → prazno.
+Bez confirming testa (arhitektura se ne dokazuje crvenim testom), ali med i high dokazuješ tragom kroz kod po
+`../references/dokaz.md`: nizvodna posljedica je lanac `fajl:linija @ sha` do mjesta gdje stvarno nastaje, uključujući
+submodule i pakete. Prije nego vratiš nalaz, pokušaj ga pobiti (isti fajl). Bez nalaza → prazno.
 Ne diraj bugove/stil/perf.

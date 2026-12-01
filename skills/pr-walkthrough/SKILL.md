@@ -151,7 +151,7 @@ Review findings are the main part of the page: while some are open the page open
     "blocksApprove": true, "resolved": false, "draft": "the comment text from the manifest, or null" }] }
 ```
 
-`lens` is the lens file name without `.md`; `severity` high, med or low; `kind` inline or general (general: `file` and `line` null); `side` head or base; `proof.status` red-test, mutant, repro, measured, code (checked by reading the code in pr-review's step 2b; `proof.evidence` lists the `file:line @ sha` it read), unverified (low only) or none; `replyTo` (a comment id) when the draft answers an existing thread; `manifest` is the `PR-COMMENT` number or null.
+`lens` is the lens file name without `.md`; `severity` high, med or low; `kind` inline or general (general: `file` and `line` null); `side` head or base; `proof.status` red-test, mutant, repro, measured, code (a trace through the code, pr-review's `references/dokaz.md`; `proof.evidence` lists the `file:line @ sha` it read), unverified (low only) or none; `replyTo` (a comment id) when the draft answers an existing thread; `manifest` is the `PR-COMMENT` number or null.
 
 ## Refresh
 

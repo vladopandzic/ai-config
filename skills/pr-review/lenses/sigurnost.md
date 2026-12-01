@@ -43,7 +43,9 @@ Nije potpun popis — ali svaki nalaz mora imati **tko to može iskoristiti i š
 ## Verify kad je izvedivo
 Neke se stvari daju **dokazati testom** (verify mod iz `bugs.md` + `../references/verify-gotchas.md`): npr. komanda vraća
 podatke bez tražene politike, ili upit procuri tuđe zapise → test koji to pokaže (crveno = ranjivo). Gdje ide,
-napiši i pokreni. Gdje ne (npr. statička analiza secreta) → jasno `⚠️ nije verificirano — <razlog>`, bez fabriciranja.
+napiši i pokreni. Gdje ne, med i high dokazuješ tragom kroz kod po `../references/dokaz.md` (`🔍 provjereno u kodu` s
+lancem `fajl:linija @ sha`); bez toga nalaz ide kao low pitanje ili ispada. `⚠️ nije verificirano` smije imati samo low.
+Prije nego vratiš nalaz, pokušaj ga pobiti (isti fajl).
 
 ## Format nalaza
 1. **`file:line`** + pitanje ili prijedlog.

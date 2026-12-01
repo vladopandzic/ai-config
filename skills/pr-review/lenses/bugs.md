@@ -29,8 +29,8 @@ Svaki nalaz ima test koji **pada na trenutnom kodu, prolazi nakon fixa**, i taj 
    u običnu klasu. Ako ni scenarij ne možeš opisati, nalaz ti je vjerojatno slab; spusti sigurnost ili ga izbaci.
 
 ## Quick mod
-Bez builda, testova, worktreeja i exporta; ne primjenjuj verify mod ispod. Provjeri nalaz čitanjem pravog koda.
-- Svaki nalaz nosi `⚠️ nije verificirano — quick mod`. Ne izbacuj ga samo zato što nije pokrenut.
+Bez builda, testova, worktreeja i exporta; ne primjenjuj verify mod ispod. Med i high dokazuješ tragom kroz kod
+(`../references/dokaz.md`, §2) i označavaš `🔍 provjereno u kodu`; ostali nose `⚠️ nije verificirano — quick mod`.
 - Ako repo ima harness, priloži test kao *"skica, nije pokrenuta"*. Ako nema, reci to i napiši kako ručno provjeriti.
 
 ## Verify mod — napiši i STVARNO pokreni test (default)
@@ -52,9 +52,12 @@ Za svaki bug kojem je test izvediv (vidi Pravilo br. 1, korak 3):
 
 **Ako repou fali test-alat** (npr. Blazor render bug, a nema bUnit-a): worktree je jednokratan pa **SMIJEŠ dodati alat da dokažeš bug** — `dotnet add package bunit`, napiši component test, pokreni, vidi crveno. ALI onda **OBAVEZNO to kažeš korisniku u nalazu**: *"da ovo dokažem morao sam dodati bUnit u worktree — nije u repou; ako želimo ovaj test u suiteu, treba dodati bUnit kao dev dependency."* Uvijek reci da si dodao alat.
 
-**Kad ni to nije izvedivo** (hardver ili vanjski sustav, ne builda u razumnom vremenu, alat se ne da dodati): prijavi nalaz s oznakom `⚠️ nije verificirano testom — <razlog>` i uputom kako ručno provjeriti.
+**Kad ni to nije izvedivo** (hardver ili vanjski sustav, ne builda u razumnom vremenu, alat se ne da dodati), ili build/test
+premaši razuman budžet: dokaži nalaz **tragom kroz kod** po `../references/dokaz.md` i označi ga `🔍 provjereno u kodu` s
+lancem `fajl:linija @ sha`. Ako ni trag ne možeš složiti do posljedice, nalaz ide kao low pitanje autoru ili ispada; med i
+high s `⚠️ nije verificirano` ne vraćaš.
 
-Praktično: ako build/test premaši razuman budžet, prekini i padni na `⚠️ nije verificirano` s objašnjenjem.
+Prije nego vratiš bilo koji nalaz, pokušaj ga pobiti (`../references/dokaz.md`, "pokušaj ga pobiti").
 
 ## Što ovdje računamo kao bug
 Česti oblici u .NET / EF Core kodu — traži baš njih:
@@ -86,7 +89,7 @@ Slijedi `../references/ton-komentara.md`:
 2. **Mehanizam** — zašto pukne, precizno (koja EF konvencija, koji lifetime, koji thread).
 3. **Kako reproducirati** — realan scenario.
 4. **Točan simptom / iznimka** — doslovni tekst kad ga znaš.
-5. **Fix** (kratko) + **confirming test** (pravi framework repoa). **Verify status:** `✅ potvrđeno (crveni test pao)` sa stvarnim outputom, ili `⚠️ nije verificirano testom — <razlog>` s ručnom provjerom. Nikad "pada sad" bez izvršenog testa.
+5. **Fix** (kratko) + **confirming test** (pravi framework repoa). **Verify status:** `✅ potvrđeno (crveni test pao)` sa stvarnim outputom, `🔍 provjereno u kodu` s lancem `fajl:linija @ sha`, ili (samo low) `⚠️ nije verificirano — <razlog>` s ručnom provjerom. Nikad "pada sad" bez izvršenog testa.
 6. **severity**: high (rušenje/gubitak/kriv podatak na glavnom putu) · med (rubni put) · low (rijetko/teško okidivo).
 
 Bez nalaza → vrati prazno. Ne diraj ono za što su zaduženi drugi lens-evi.

@@ -43,8 +43,9 @@ se izvršava pod opterećenjem, spusti sigurnost ili izbaci. Ne teoretiziraj o p
 ## Verify kad je izvedivo
 Neke se stvari daju pokazati: **query-count test** (npr. da poziv ne radi N+1 — asertaj broj SQL izvršavanja),
 ili mali benchmark. Gdje ide, napiši i pokreni (verify mod iz `bugs.md` + `../references/verify-gotchas.md`), spremi test
-prije čišćenja. Gdje ne (treba produkcijska veličina baze, hardver) → `⚠️ nije verificirano — <razlog>` + kako bi se izmjerilo;
-ne izmišljaj brojke. Ako navodiš broj, mora biti izmjeren ili jasno označen kao procjena.
+prije čišćenja. Gdje ne (treba produkcijska veličina baze, hardver), med i high dokazuješ tragom kroz kod po
+`../references/dokaz.md` (da se taj put stvarno izvršava, koliko puta, nad čim) i pišeš kako bi se izmjerilo; bez toga
+nalaz ide kao low ili ispada. Ne izmišljaj brojke. Ako navodiš broj, mora biti izmjeren ili jasno označen kao procjena.
 
 ## Format nalaza
 1. **`file:line`** + pitanje ili prijedlog.
