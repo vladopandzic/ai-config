@@ -5511,7 +5511,7 @@ ${code}
   /* ===== Code review: nalazi kao zaseban pogled (lista po težini lijevo, nalaz s kodom desno); kod se otvara u istom tabu ===== */
   const rvvEl = document.getElementById('rvv');
   const RV_ASK_KEY = PR_KEY + ':rvask';
-  const rvv = { sel: null, idx: 0, show: 'open', lens: null, busy: false, ctrl: null, q: '', chat: dbStore(RV_ASK_KEY, {}) , drafts: {}, askOpen: null, whyOpen: false };
+  const rvv = { sel: null, idx: 0, show: 'open', lens: null, pin: null, busy: false, ctrl: null, q: '', chat: dbStore(RV_ASK_KEY, {}) , drafts: {}, askOpen: null, whyOpen: false };
   const RV_SEV = [['high', 'High · kritično'], ['med', 'Med · srednje'], ['low', 'Low · sitnice i pitanja']];
   /* ===== Moji komentari, Na što paziti, AI objašnjenja: svaka je svoja stranica sa svojim URL-om, kao Code review ===== */
   const pgv = { kind: 'mine', sel: {}, show: 'all', roundShow: 'me', roundEdit: null };
@@ -6186,6 +6186,7 @@ ${code}
       send.addEventListener('click', e => { e.stopPropagation(); postOpen(); });
       head.append(send);
     }
+    if (rvv.pin !== rvv.sel) rvv.pin = null;
     const shown = rvvShownList();
     if (!shown.some(f => f.id === rvv.sel)) rvv.sel = shown[Math.min(rvv.idx, shown.length - 1)]?.id || null;
     rvv.idx = Math.max(0, shown.findIndex(f => f.id === rvv.sel));
@@ -6233,7 +6234,7 @@ ${code}
   }
   function rvvMine(f) { return Object.values(saved.comments).find(c => c.finding === f.id) || saved.generals[f.id] || null; }
   function rvvShownList() {
-    return FIND.filter(f => (rvv.show === 'all' || findState(f) === rvv.show) && (!rvv.lens || f.lens === rvv.lens))
+    return FIND.filter(f => f.id === rvv.pin || (rvv.show === 'all' || findState(f) === rvv.show) && (!rvv.lens || f.lens === rvv.lens))
       .sort((a, b) => (FIND_RANK[a.severity] ?? 3) - (FIND_RANK[b.severity] ?? 3));
   }
   // after a decision: the next finding still open, after this one in the list, else the first open one
@@ -6363,13 +6364,13 @@ ${code}
   }
   const rvvCanTake = f => findOnLine(f) && !!SRC.files?.[f.file];
   function rvvUseAnswer(f, text) {
-    rvv.drafts[f.id] = text;
     if (findState(f) === 'dropped') findSet(f, null);
+    if (!rvvKeep(f, text)) return;
+    rvv.pin = f.id;
     rvvRender();
     const card = document.querySelector('#rvv .rvw-send');
     card?.scrollIntoView({ block: 'nearest' });
     card?.classList.add('flash');
-    card?.querySelector('textarea')?.focus();
     setTimeout(() => card?.classList.remove('flash'), 1200);
   }
   function rvvToCode(f) {
@@ -6456,7 +6457,7 @@ ${code}
         if (m.err) w.append(el('div', 'err', m.err));
         if (m.status) w.append(el('div', 'st', m.status));
         if (m.text && !m.status && !rvvMine(f)?.posted) {
-          const use = dbBtn('use', 'Stavi ovaj odgovor u moj komentar', 'Upiše ovaj tekst u "Komentar koji šalješ"; doradi ga i klikni Uzmi',() => rvvUseAnswer(f, m.text));
+          const use = dbBtn('use', 'Uzmi ovaj odgovor kao moj komentar', 'Ovaj tekst odmah postaje tvoj komentar na ovaj nalaz (vidiš ga u Moji komentari); gore ga možeš još urediti', () => rvvUseAnswer(f, m.text));
           w.append(use);
         }
       }
