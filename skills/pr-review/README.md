@@ -67,6 +67,6 @@ Sve spremljeno ide u `%USERPROFILE%\pr-review\` (mijenja se u `config.local.ps1`
 - `SKILL.md`: tijek reviewa
 - `config.example.ps1`: primjer configa; tvoj je `config.local.ps1`
 - `repo-notes.example.md`: primjer bilješki za jedan repo; tvoje su u `repos\`
-- `scripts\`: dohvat PR-a i objava komentara
+- `scripts\`: dohvat PR-a, provjera nacrta prema kodu (`check-claims.py`) i objava komentara
 - `lenses\`: po jedan fajl za svaku perspektivu
 - `references\`: ton komentara, karta kritičnosti, napomene za pokretanje testova, vizualni preview

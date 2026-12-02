@@ -148,10 +148,11 @@ Review findings are the main part of the page: while some are open the page open
     "kind": "inline", "file": "<repo-relative path>", "line": 344, "side": "head",
     "title": "the finding in a few words", "short": "one sentence", "plain": ["step by step, for someone new to the code"], "fix": "…",
     "proof": { "status": "red-test", "text": "the proof in a sentence", "output": "real output, shortened" },
-    "blocksApprove": true, "resolved": false, "draft": "the comment text from the manifest, or null" }] }
+    "blocksApprove": true, "resolved": false, "certainty": "sigurno", "verifier": { "verdict": "potvrđeno", "text": "one sentence" },
+    "draft": "the comment text from the manifest, or null" }] }
 ```
 
-`lens` is the lens file name without `.md`; `severity` high, med or low; `kind` inline or general (general: `file` and `line` null); `side` head or base; `proof.status` red-test, mutant, repro, measured, code (a trace through the code, pr-review's `references/dokaz.md`; `proof.evidence` lists the `file:line @ sha` it read), unverified (low only) or none; `replyTo` (a comment id) when the draft answers an existing thread; `manifest` is the `PR-COMMENT` number or null.
+`lens` is the lens file name without `.md`; `severity` high, med or low; `kind` inline or general (general: `file` and `line` null); `side` head or base; `proof.status` red-test, mutant, repro, measured, code (a trace through the code, pr-review's `references/dokaz.md`; `proof.evidence` lists the `file:line @ sha` it read), unverified (low only) or none; `replyTo` (a comment id) when the draft answers an existing thread; `manifest` is the `PR-COMMENT` number or null; `certainty` sigurno (proven and confirmed by pr-review's blind verifier, `references/provjeravac.md`) or pitanje (a question to the author, never a claim); `verifier.verdict` potvrđeno, djelomično or ne mogu odlučiti, or null for a style finding.
 
 ## Refresh
 

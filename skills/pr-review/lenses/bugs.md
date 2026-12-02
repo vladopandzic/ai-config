@@ -77,7 +77,7 @@ rezultata**, ne ukusa.
 
 ## Disciplina
 - Radije prijavi manje, ali sigurno.
-- Ako nisi provjerio izvođenjem, **reci to**.
+- Ako nisi provjerio izvođenjem, **reci to** kao način dokaza ("po kodu, bez pokretanja"), ne kao ogradu.
 - Prije prijave pitaj se: *koji točan ulaz/stanje okida ovo?* Ako ne možeš napisati taj scenario i
   test — vjerojatno nije bug.
 - Ne prijavljuj teoretske rubne slučajeve koji se realno ne mogu dogoditi u ovom flowu (ali reci

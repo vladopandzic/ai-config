@@ -115,6 +115,11 @@ serveri i baze, „samo lokalne baze”, što je korisnik ili traka iz `start-ta
 vrijedi: samo lokalne baze i lokalni servisi. Spoj na zajednički ili testni server ili bazu (i samo `SELECT`, sqlcmd ili GET
 poziv) subagent ne radi, nego ga vrati kao „nije provjereno: treba <što i gdje>”, a odluku donosi pozivatelj.
 
+**CI (Jenkins i slično) čitaš sam**, u korisnikovom Chromeu i samo čitanje: log builda, korake, upozorenja. Ništa ne
+pokrećeš, ne ponavljaš build i ne mijenjaš. Kad perspektiva ili provjeravač zapne na nečemu iz CI-ja, pozivatelj to
+pročita i nalaz dopuni. Što ni tako ne može vidjeti (podaci na serveru, hardver, vanjski sustav), ide u pitanja autoru na
+kraju izvještaja, kao gotov tekst.
+
 Perspektive (`lenses/`):
 `bugs.md` · `arhitektura.md` · `testovi.md` · `sigurnost.md` · `perf.md` · `konvencije.md` · `ticket-fit.md` ·
 `nerijeseni-komentari.md` · `dizajn.md`
@@ -143,12 +148,24 @@ Perspektive (`lenses/`):
   quick mod u svom fajlu.
 - `only <lens,...>` → samo navedene (npr. `/pr-review 42 only bugs,sigurnost`).
 
-## 2b. Nalazi zajedno — jedna provjera prije merga
-Svaka perspektiva svoje med i high već dokazuje sama (`references/dokaz.md`). Ono što pojedina perspektiva ne vidi su
-drugi nalazi, pa kad se sve vrate, prije merga:
+## 2b. Slijepa provjera — svaki nalaz posebno
+Perspektiva koja je nalaz našla ne smije biti ta koja ga potvrđuje. Kad se perspektive vrate, za svaki nalaz koji tvrdi
+ponašanje (svaki med i high, i svaki low čiji nacrt kaže što program radi, vraća, baca ili da nešto pada) spawnaj
+**zasebnog** subagenta (`general-purpose`, paralelno) po `references/provjeravac.md`. Stilski low (imena, usingi, BOM,
+format) idu svi zajedno jednom provjeravaču, jer i oni tvrde činjenice koje skripta iz koraka 4 ne vidi ("using se ne
+koristi", "fajl ima BOM", "na tri mjesta").
 
-- Ako neki med ili high ipak stigne bez dokaza (`⚠️ nije verificirano`), spusti ga na low i nacrt prepiši u pitanje autoru.
-- **Jedan** subagent (`general-purpose`) dobije sve nalaze s njihovim dokazima i nacrtima, plus ograničenja sesije doslovno.
+- Provjeravač dobije samo tvrdnju: `file:line`, naslov, rečenicu posljedice, nacrt komentara, repo, head, bazu, pinove
+  submodula i ograničenja sesije doslovno. **Ne dobije** lanac, dokaz, obrazloženje perspektive ni druge nalaze.
+- Presuda: `potvrđeno` · `djelomično` (koja rečenica stoji, koja ne) · `oboreno` · `ne mogu odlučiti` (što fali).
+- Ako se perspektiva i provjeravač ne slažu, ne presuđuješ sam: nalaz je `pitanje`, ili drugi provjeravač dobije točno
+  to sporno mjesto. Bez potvrde provjeravača nalaz nikad nije `sigurno`.
+- Med ili high koji stigne bez dokaza (`⚠️ nije verificirano`) ne ide provjeravaču, nego ravno u `pitanje`.
+
+## 2c. Nalazi zajedno — jedna provjera prije merga
+Ono što ni perspektiva ni provjeravač ne vide su drugi nalazi, pa prije merga:
+
+- **Jedan** subagent (`general-purpose`) dobije sve nalaze s njihovim dokazima, presudama provjeravača i nacrtima, plus ograničenja sesije doslovno.
   Mandat:
   - **Ovisnosti:** posljedica jednog nalaza koja ne nastaje dok drugi nalaz nije ispravljen (npr. "krivi ključ više" dok se
     okruženje uopće ne šalje). Takav nalaz se piše uvjetno ("kad se X popravi, onda…") i spušta, ili ispada.
@@ -173,7 +190,23 @@ Kad se svi subagenti vrate:
 - **Verify status** vidljiv: 🐛 `✅ dokazano crvenim testom`, 🧪 linija dokaza (`PR kod ✅ | revert/mutant ❌ ili ✅ | CI okolina …`),
   sa stvarnim outputom, `🔍 provjereno u kodu` s lancem `fajl:linija @ sha` (`references/dokaz.md`), ili `⚠️ nije verificirano — razlog` (samo low).
   Zelen test sam po sebi nije dokaz.
-- **Presuda** na vrhu: mergeati / ne + zašto (blokeri: high bug, otvoreni threadovi, CI, ne-approve).
+- **Presuda** na vrhu: mergeati / ne + zašto (blokeri: high bug, otvoreni threadovi, CI, ne-approve). Presuda se
+  temelji samo na nalazima `sigurno`.
+
+### Sigurno ili pitanje
+Svaki nalaz koji ostane dobije jednu od dvije oznake (`certainty` u `findings.json`). Treće nema.
+
+- **`sigurno`** samo kad vrijedi sve:
+  1. izvršeni dokaz ili cijeli trag kroz kod (`references/dokaz.md`);
+  2. provjeravač iz 2b je rekao `potvrđeno` (ili `djelomično`, pa je nacrt sveden na rečenice koje je potvrdio);
+  3. nijedna rečenica nacrta ne ovisi o nečemu što nitko nije vidio (sadržaj na serveru, CI log, hardver, ponašanje
+     ECU-a ili vanjskog servisa). Ako posljedica ovisi o tome, to nije `sigurno`, ma koliko kod bio jasan;
+  4. skripta iz koraka 4 nema ❌, a svaki njezin `?` si pročitao i potvrdio ili tu rečenicu maknuo.
+  Nacrt je tad tvrdnja bez ograda ("čini mi se", "vjerojatno", "mislim da"), i kaže kako se zna: test pada, ili put kroz kod.
+- **`pitanje`** je sve ostalo. Nacrt je pravo pitanje autoru: što se u kodu vidi (samo provjereno) i što se ne zna, bez
+  posljedice napisane kao činjenica. Pitanje ne blokira approve i ne ulazi u presudu.
+- Stilski low je `sigurno` kad ga je zajednički provjeravač potvrdio i skripta nema ❌.
+- U manifestu idu prvo svi `sigurno`, pa `pitanje`; u izvještaju i tablici oznaka stoji uz svaki nalaz.
 
 ## 4. Draft komentari (gated — NIŠTA se ne objavljuje automatski)
 Za nalaze vrijedne komentara složi **gotove komentare** po `references/ton-komentara.md`: `file:line` (inline) ili general,
@@ -198,19 +231,35 @@ jedan** kratak test; POPRAVI/SPOJI/MAKNI nosi samo promijenjene linije ili nijed
   pokreće, a pravu lokaciju napiši u tekst. Ako takve nema, ide `general`.
 - **`reply`:** id je iz `comments[]` u snapshotu. Na GitHubu samo za inline nit, i to id prvog komentara niti (`replyTo` ako
   postoji, inače `id`). Na Bitbucketu i Azure DevOpsu može na bilo koji komentar.
-- Oznake (`severity`, `⚠️`) ostaju u izvještaju. U tekst komentara ide obična rečenica, npr. "nisam provjerio izvođenjem".
+- Oznake (`severity`, `⚠️`, `sigurno`/`pitanje`) ostaju u izvještaju, ne u tekstu komentara.
+- Imena iz koda u nacrtu uvijek idu u backtick (`` `ImeMetode` ``), a broj linije uvijek uz ime fajla (`` `Fajl.cs:148` ``,
+  ne "linija 148"), da i autor i skripta ispod znaju na što se odnosi.
+
+**Provjera nacrta skriptom (obavezno, prije nego pokažeš izvještaj):**
+```
+python -I -X utf8 "$HOME/.claude/skills/pr-review/scripts/check-claims.py" --repo <localPath> --head pr-<n> --base <mergeBase> --manifest <reviewsDir>/<repo>-<pr>.md --findings <reviewsDir>/<repo>-<pr>.findings.json --harvest <reviewsDir>/<repo>-<pr>.harvest.json
+```
+Za svaki komentar provjeri sidro (linija u diffu), svaki `fajl:linija` i "red N" (ispiše tu liniju), svako ime u backticku
+(head, pin submodula, paketi iz lokalnog NuGet cachea, a za tvrdnju "prije…" baza), citirane poruke (kod, dokaz ili
+postojeći komentar) i ograde u nacrtima `sigurno`. ❌ znači da nacrt tako ne smije u manifest: ispravi ga ili nalaz ide u
+`pitanje`. Za svaki `?` pročitaj ispisanu liniju i potvrdi da kaže ono što rečenica tvrdi; ako ne možeš, rečenicu makni.
+Skriptu pokreni opet nakon svake ručne izmjene manifesta.
 
 Akcije koje ponudiš: **`/pr-review objavi <repo> <n> [brojevi]`**, `uredi N` (korisnik doradi manifest rukom), `preskoči`.
 
 ## Output — uvijek ovim redom
-1. **TLDR, 4 pitanja:**
-   1. Je li autor riješio već objavljene review komentare? Ako nije, koje nije.
-   2. Ima li novih stvari za komentirati?
-   3. Može li se mergeati?
-   4. Može li se dati approve? Ako ne, što točno mora biti riješeno.
-2. **Tablica**, jedan red po nalazu: `#` · nalaz u par riječi · kritično · blokira approve · objavljeno · riješeno.
+1. **TLDR**: odgovor u chatu počinje blokom s naslovom **TLDR**, prije ikakve druge rečenice. Po jedan red, ovim redom,
+   svaki počinje odgovorom (da/ne), pa jedna rečenica zašto:
+   1. Ima li kritičnih stvari?
+   2. Može li merge?
+   3. Može li approve? Ako ne, što točno mora biti riješeno.
+   4. Je li autor riješio već objavljene review komentare? Ako nije, koje nije.
+   5. Ima li novih stvari za komentirati?
+2. **Tablica**, jedan red po nalazu: `#` · nalaz u par riječi · sigurno/pitanje · kritično · blokira approve · objavljeno · riješeno.
+   Prvo svi `sigurno`, pa `pitanje`.
 3. **Što PR radi**, 2–4 rečenice bez žargona.
 4. **Po nalazu blok**, uvijek istim redom:
+   - **Sigurno / pitanje:** i presuda provjeravača u jednoj rečenici (za `pitanje`: što se ne zna)
    - **Kritično:** da / srednje / ne (za 🧪: nivo K/S/N + dokaz u jednoj rečenici)
    - **Blokira approve:** da / ne (+ zašto)
    - **Riješeno:** da / ne
@@ -231,6 +280,8 @@ Nalaze spremi i strojno u `<reviewsDir>/<repo>-<pr>.findings.json`, s punim head
 
 ## Objava — `/pr-review objavi [<repo>] <n> [brojevi]`
 Objava komentara je javna radnja u korisnikovo ime → **uvijek preview + jedno izričito "da". Nikad automatski.**
+0. **Provjera nacrta:** `check-claims.py` kao u koraku 4, s `--only` za brojeve koji idu van. Ako ima ❌, ne nudi objavu
+   tog komentara dok nije ispravljen. U previewu uz svaki broj napiši je li `sigurno` ili `pitanje`.
 1. **Preview** (dry-run, ništa se ne šalje), prikaži izlaz doslovno:
    ```
    pwsh -NoProfile -File "$HOME/.claude/skills/pr-review/scripts/pr-post.ps1" -Repo <repo> -Pr <n> [-Only "1,3"]

@@ -7,7 +7,9 @@ Korisnik svaki komentar odobri ili uredi. Ovaj fajl određuje samo **kako se for
 ## Osnovno
 - **Hrvatski.** Kod-identifikatori ostaju engleski, proza je hrvatska.
 - **Prijedlog ili pitanje, ne naredba:** *"bi li bilo bolje…"*, *"ima li smisla…"*, *"možda…"*.
-- **Iskreno o nesigurnosti:** *"nisam provjerio izvođenjem, ali analiza upućuje na bug"*.
+- **Sigurno ili pitanje, ništa između.** Nalaz `sigurno` (SKILL.md, "Sigurno ili pitanje") je tvrdnja koja kaže kako se
+  zna: *"Test pada na PR kodu: …"* ili *"Po kodu (bez pokretanja): A zove B, a B …"*. Bez ograda tipa *"čini mi se"*,
+  *"vjerojatno"*, *"nisam provjerio, ali"*. Sve što nije sigurno piše se kao pitanje: što se u kodu vidi i što se ne zna.
 - **Direktno na stvar**, bez općenitih savjeta.
 
 ## Dužina
@@ -15,15 +17,19 @@ Korisnik svaki komentar odobri ili uredi. Ovaj fajl određuje samo **kako se for
 - **Pravi bug:** puna analiza, po redu ispod.
 
 ## Komentar za pravi bug
-1. **Otvarač** s razinom sigurnosti: *"Ovo će potencijalno baciti NullReferenceException"*.
+1. **Otvarač** s posljedicom i kako se zna: *"Ovo baci NullReferenceException kad zapis ne postoji (po kodu, bez pokretanja)"*.
 2. **Mehanizam:** zašto se događa, precizno.
 3. **Kako reproducirati:** realan scenario.
 4. **Točan simptom:** doslovni tekst iznimke kad ga znaš.
 5. **Fix + test:** kratki fix i test koji dokazuje bug.
 
 Primjer:
-> Nisam provjerio izvođenjem, ali `FindAsync` vraća `null` kad zapis ne postoji, a ova linija rezultat koristi bez provjere,
+> Po kodu (bez pokretanja): `FindAsync` vraća `null` kad zapis ne postoji, a ova linija rezultat koristi bez provjere,
 > pa pukne s `NullReferenceException`. Kako reproducirati: pozovi akciju s nepostojećim id-em. Test: `…`
+
+Isti nalaz kao pitanje, kad se ne zna može li zapis uopće nedostajati:
+> `FindAsync` ovdje vraća `null` kad zapis ne postoji, a rezultat se koristi bez provjere. Može li do ove akcije doći id
+> koji ne postoji, npr. nakon brisanja? Ako može, ovo pukne s `NullReferenceException`.
 
 ## Test u komentaru
 - Bug ide s testom, **cijelim u tijelu komentara**, kad repo ima harness za taj kod. Ako ga nema, reci to i napiši kako ručno provjeriti.
