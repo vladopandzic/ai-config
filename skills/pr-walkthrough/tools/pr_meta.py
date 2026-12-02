@@ -12,6 +12,7 @@ all, so its diff links open the file in the PR.
 
 Usage: python -I pr_meta.py <repo_dir> <owner/name|auto> <pr_number|-> <base> <head> <out.json> [code-panels.json] [topics.json]
        <pr_number> "-" = no PR yet: links go to the compare view.
+       <pr_number> "projekt" = a tour of the whole project (base = head): kind "project", links go to the files at head.
 """
 import hashlib
 import json
@@ -59,7 +60,8 @@ if slug == 'auto':
 
 base_sha = git('rev-parse', base).strip()
 head_sha = git('rev-parse', head).strip()
-has_pr = pr != '-'
+is_project = pr == 'projekt'
+has_pr = pr not in ('-', 'projekt')
 
 if host == 'github':
     repo_url = f'https://github.com/{slug}'
@@ -123,5 +125,13 @@ meta = {'host': host, 'repo': slug, 'repoUrl': repo_url, 'number': int(pr) if ha
         'fileAtHead': {'github': f'{repo_url}/blob/{head_sha}/{{path}}', 'bitbucket': f'{repo_url}/src/{head_sha}/{{path}}',
                        'azure': f'{repo_url}?path=/{{path}}&version=GC{head_sha}&_a=contents'}[host],
         'commits': commits, 'files': {p: file_links(p) for p in sorted(paths)}}
+if is_project:
+    tree_url = {'github': f'{repo_url}/tree/{head_sha}', 'bitbucket': f'{repo_url}/src/{head_sha}',
+                'azure': f'{repo_url}?version=GC{head_sha}'}[host]
+    meta.update({'kind': 'project', 'prUrl': tree_url, 'filesUrl': tree_url, 'commitsUrl': f'{repo_url}/commits'})
+    for links in meta['files'].values():
+        at_head = links['blobHeadRange']
+        links.update({'diff': at_head.replace('{a}', '1').replace('{b}', '1'), 'diffLineNew': at_head.replace('{b}', '{a}'),
+                      'diffLineOld': at_head.replace('{b}', '{a}'), 'diffRangeNew': at_head, 'diffRangeOld': at_head})
 json.dump(meta, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(f'host={host} pr={pr_url} commits={len(commits)} files={len(meta["files"])}')

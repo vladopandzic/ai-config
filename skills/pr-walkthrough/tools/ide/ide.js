@@ -25,7 +25,8 @@
     if (href && a.tagName === 'A') { a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.title = tip; }
   };
   link('repo', M.repo || '', M.repoUrl, `Repo na ${host}u`);
-  link('pr', M.number ? `PR #${M.number}` : 'grana, bez PR-a', M.prUrl, M.number ? `PR na ${host}u` : `Usporedba s baznom granom na ${host}u`);
+  if (M.kind === 'project') link('pr', 'projekt', M.prUrl, `Kod na ${host}u`);
+  else link('pr', M.number ? `PR #${M.number}` : 'grana, bez PR-a', M.prUrl, M.number ? `PR na ${host}u` : `Usporedba s baznom granom na ${host}u`);
   link('src', P.source || '', branchUrl(P.source), `Grana na ${host}u`);
   link('dest', P.dest || '', branchUrl(P.dest), `Grana na ${host}u`);
   link('author', P.author || '');
@@ -57,7 +58,8 @@
   const size = mk('span', 'mono hide-s'); size.innerHTML = `${P.files ?? ''} fajlova <span class="a">+${P.added ?? ''}</span> <span class="d">−${P.removed ?? ''}</span>`;
   const cur = mk('span', 'mono hide-s');
   const codeSt = mk('button', 'mono');
-  st.append(verdict, br, size, mk('span', 'sp'), cur, codeSt);
+  if (M.kind === 'project') st.append(mk('span', 'mono', `stanje @${String(M.head || '').slice(0, 7)}`), mk('span', 'sp'), cur, codeSt);
+  else st.append(verdict, br, size, mk('span', 'sp'), cur, codeSt);
   document.body.append(st);
 
   /* explorer */
@@ -65,7 +67,7 @@
   const isTest = p => /(^|\/)[^/]*\.Tests?(\.[^/]*)?(\/|$)/i.test(p) || /Tests?\.cs$/i.test(p);
   const isNoise = p => /\.(csproj|sln|resx|config|png|ico|svg|editorconfig|props|targets|keep|gitkeep|toml|bat|ps1|sh)$/i.test(p) || /(\.Designer\.cs|AssemblyInfo\.cs)$/i.test(p);
   const KEYF = new Set([...Object.values(typeof CODE !== 'undefined' ? CODE : {}).map(c => c.file), ...Object.keys(typeof OUTLINE !== 'undefined' ? OUTLINE : {})]);
-  const files = Object.entries((typeof SRC !== 'undefined' && SRC.files) || {}).filter(([, f]) => f.added != null || f.removed != null)
+  const files = Object.entries((typeof SRC !== 'undefined' && SRC.files) || {}).filter(([p, f]) => M.kind === 'project' ? KEYF.has(p) : f.added != null || f.removed != null)
     .map(([p, f]) => ({ p, s: (f.status || 'M')[0], add: f.added, del: f.removed, t: isTest(p), n: isNoise(p), k: KEYF.has(p), name: p.split('/').pop(), tests: [] }));
   files.filter(f => f.t).forEach(t => {
     const subj = t.name.replace(/Tests?\.cs$/i, '.cs');
@@ -85,7 +87,7 @@
   if (!files.some(f => f.k)) LENS.bitno = null;
   let lens = pref.lens && LENS[pref.lens] ? pref.lens : (LENS.bitno ? 'bitno' : 'bez');
   const visible = f => lens === 'sve' || (lens === 'testovi' ? !!f.t : lens === 'bez' ? !f.t && !f.n : f.k && !f.t);
-  ex.innerHTML = `<div class="ex-h">Fajlovi PR-a <span class="c"></span><button type="button" title="Sažmi sve">⊟</button></div>
+  ex.innerHTML = `<div class="ex-h">${M.kind === 'project' ? 'Ključni fajlovi' : 'Fajlovi PR-a'} <span class="c"></span><button type="button" title="Sažmi sve">⊟</button></div>
     <div class="ex-search"><input type="search" placeholder="Traži fajl…" aria-label="Traži fajl"></div>
     <div class="ex-filters" role="toolbar" aria-label="Filteri"></div>
     <div class="ex-tree" role="tree"></div><div class="ex-resizer" title="Povuci za širinu · dvoklik vraća zadanu"></div>`;

@@ -1365,6 +1365,8 @@
 
   /* Statusna traka: napredak reviewa, Claude, PR dalje od toura */
   .ide-status .st-progress.done { color: var(--add); }
+  body.project .ide-status .st-progress { display: none; }
+  body.project #pane-teme { display: none !important; }
   .ide-status .st-claude.on { color: var(--blue); }
   .ide-status .st-stale { background: var(--amb-bg); color: var(--amb); font-weight: 600; }
   .ide-status .st-stale[hidden] { display: none; }
@@ -1669,6 +1671,14 @@
   .pr-head .todo input { width: 16px; height: 16px; margin: 0; accent-color: var(--add); cursor: pointer; }
   .pr-head .todo .w { font: 14px/1.4 var(--sans); }
   .pr-head .todo input:checked ~ .w { color: var(--fg3); text-decoration: line-through; }
+  .pr-head .start-list { list-style: none; margin: 0; padding: 0; }
+  .pr-head .start-list li { border-bottom: 1px solid var(--rule); }
+  .pr-head .start-list li:last-child { border-bottom: none; }
+  .pr-head .start-list button { display: grid; grid-template-columns: 18px auto minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .pr-head .start-list button:hover { background: var(--bg2); }
+  .pr-head .start-list .i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; color: var(--fg3); }
+  .pr-head .start-list b { font: 600 14px/1.4 var(--sans); }
+  .pr-head .start-list span { font: 13.5px/1.4 var(--sans); color: var(--fg2); }
   .pr-head .lbl { font: 600 11px/1 var(--sans); padding: 4px 8px; border-radius: 10px; white-space: nowrap; border: 1px solid; }
   .pr-head .lbl.crit { color: var(--red); border-color: currentColor; background: var(--red-bg); }
   .pr-head .lbl.mid { color: var(--amb); border-color: currentColor; background: var(--amb-bg); }
@@ -2007,6 +2017,7 @@
   const FINDINGS = /*__FINDINGS__*/{};
   const ROUND = /*__ROUND__*/{};
   const FLOW = /*__FLOW__*/{};
+  const RECENT = /*__RECENT__*/[];
   const TONE = /*__TONE__*/"";
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -2091,6 +2102,8 @@
     chip: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><path d="M9.5 3.5v3M12 3.5v3M14.5 3.5v3M9.5 17.5v3M12 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 12h3M3.5 14.5h3M17.5 9.5h3M17.5 12h3M17.5 14.5h3"/>',
     user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 3.8-6 7-6s6 2 7 6"/>',
     browser: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 8.5h17M6.5 6.5h.01M8.5 6.5h.01"/>',
+    history: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9M12 8v4.5l3 1.5"/>',
+    book: '<path d="M5 4.5h9.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z"/><path d="M5 17.5a2 2 0 0 1 2-2h9.5M19 6.5v13"/>',
   });
   const icon = name => {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -2240,6 +2253,8 @@
   renderTopics();
 
   const META = /*__META__*/{};
+  const PROJECT = META.kind === 'project';
+  document.body.classList.toggle('project', PROJECT);
   const WIDE = matchMedia('(min-width: 1500px)');
   const drawer = document.getElementById('code-drawer');
   const codeRuler = document.getElementById('code-ruler');
@@ -2292,7 +2307,7 @@
   const START_HASH = location.hash || '';
   const START_DB = START_HASH === '#baza';
   const START_RV = START_HASH === '#review';
-  const PGV_HASH = { flow: '#tok-podataka', round: '#sto-je-rijeseno', mine: '#moji-komentari', watch: '#na-sto-paziti', ai: '#ai-objasnjenja' };
+  const PGV_HASH = { recent: '#nedavno', flow: '#tok-podataka', round: '#sto-je-rijeseno', mine: '#moji-komentari', watch: '#na-sto-paziti', ai: '#ai-objasnjenja' };
   const pgvOfHash = hash => Object.keys(PGV_HASH).find(k => PGV_HASH[k] === hash);
   // How many of the PR's files the reviewer has marked; one source for the dashboard tab, the Merge card, the menu and the status bar.
   const filesProgress = () => rvProgress();
@@ -2459,6 +2474,7 @@
     const lead = head.querySelector('.lead')?.textContent.trim() || '';
     const P = PRINFO, T = TOPICS.topics || {};
     head.innerHTML = '';
+    if (PROJECT) { renderProjectHead(head, title, lead); return; }
 
     const main = el('section', 'pr-head-main'), eb = el('p', 'pr-eyebrow');
     eb.append(el('span', null, 'PR walkthrough'));
@@ -2543,6 +2559,35 @@
     renderChecks();
   }
 
+  function renderProjectHead(head, title, lead) {
+    const main = el('section', 'pr-head-main'), eb = el('p', 'pr-eyebrow');
+    eb.append(el('span', null, 'Upoznaj projekt'));
+    if (META.repo) eb.append(el('span', null, '·'), el('span', 'br', META.repo));
+    if (META.head) eb.append(el('span', null, '·'), el('span', null, `stanje @${META.head.slice(0, 7)}`));
+    main.append(eb, el('h1', null, title));
+    if (lead) main.append(el('p', 'lead', lead));
+    const glossary = document.querySelector('.tour-footer dl');
+    const go = page => document.body.classList.contains('ide') ? edShowPage(page) : showTab(page);
+    const stops = [
+      ZOOM.scenarios?.length && ['layers', 'Arhitektura', 'od priče do koda, razinu po razinu', () => zkFromContext(1, ZK_TOP)],
+      FLOW.scenarios?.length && ['flow', 'Tok podataka', 'jedan prolaz kroz sustav s pravim vrijednostima', () => pgvShow('flow')],
+      document.querySelector('.tabs button[data-pane="iza"]:not([hidden])') && ['clock', 'Tura kroz kod', 'ključna mjesta u kodu, redom kojim se čitaju', () => go('iza')],
+      RECENT.length && ['history', 'Nedavno', 'na čemu se zadnje radilo: taskovi i commiti', () => pgvShow('recent')],
+      glossary && ['book', 'Pojmovnik', 'riječi iz domene, jednom rečenicom', () => { if (document.body.classList.contains('ide')) edShowPage('dashboard'); glossary.scrollIntoView({ behavior: 'smooth', block: 'center' }); }],
+    ].filter(Boolean);
+    const pnl = el('section', 'pnl'), ol = el('ol', 'start-list');
+    stops.forEach(([ic, name, sub, open]) => {
+      const b = el('button');
+      b.type = 'button';
+      b.append(icon(ic), el('b', null, name), el('span', null, sub));
+      b.addEventListener('click', open);
+      const li = el('li'); li.append(b); ol.append(li);
+    });
+    pnl.append(el('div', 'todo-h', 'Kreni odavde'), ol);
+    main.append(pnl);
+    head.append(main);
+  }
+
   function linkCodeMentions() {
     const keys = Object.keys(META.files || {});
     if (!keys.length) return;
@@ -2580,79 +2625,20 @@
     return [...pane.querySelectorAll('.topic:not(.zero)')].map(t => ({ el: t, text: t.querySelector('.name').textContent }));
   }
 
-  function renderOverview() {
-    const root = document.getElementById('overview-view');
-    root.innerHTML = '';
-    if (META.prUrl) {
-      const links = el('div', 'ov-links');
-      const pr = ext(META.prUrl, '', 'ov-btn primary'); pr.append(icon('pr'), el('span', null, META.number ? `PR #${META.number}` : 'GitHub'), icon('external'));
-      const files = ext(META.filesUrl, '', 'ov-btn'); files.append(icon('file'), el('span', null, 'Fajlovi'), icon('external'));
-      links.append(pr, files);
-      root.append(links);
-    }
-    const section = (iconName, title, extra) => {
-      const h = el('div', 'ov-section');
-      h.append(icon(iconName), el('span', null, title));
-      if (extra) h.append(extra);
-      root.append(h);
-    };
-
-    const firstWatch = document.querySelector('.watch li strong');
-    if (firstWatch) {
-      const w = el('button', 'ov-alert');
-      w.append(icon('alert'), el('span', 'ov-alert-text', firstWatch.firstChild.textContent.trim()), icon('arrow'));
-      w.addEventListener('click', () => firstWatch.closest('li').scrollIntoView({ behavior: 'smooth', block: 'center' }));
-      root.append(w);
-    }
-
-    section('grid', 'Što PR dira');
-    const grid = el('div', 'ov-topics');
-    Object.entries(TOPICS.topics || {}).forEach(([key, t]) => {
-      const n = key === 'settings' ? t.items.filter(i => !/\{\s*,?$/.test(i.text)).length : t.items.length;
-      if (!n || key === 'screens') return;
-      const b = el('button', 'ov-topic' + (HUMAN.flags?.[key] ? ' ' + HUMAN.flags[key] : ''));
-      b.append(icon(t.icon), el('span', 'ov-topic-name', t.label), el('span', 'ov-topic-n', String(n)));
-      b.title = HUMAN.summary?.[key] || '';
-      b.addEventListener('click', () => {
-        if (document.body.classList.contains('ed')) edShowPage('dashboard'); else showTab('teme');
-        const card = [...document.querySelectorAll('.topic')].find(c => c.querySelector('.name').textContent === t.label);
-        card?.click();
-      });
-      grid.append(b);
+  function recentOverview(root, section) {
+    if (!RECENT.length) return;
+    section('history', 'Nedavno', el('span', 'ov-count', String(RECENT.length)));
+    const ol = el('ol', 'ov-steps ov-ai');
+    RECENT.slice(0, 8).forEach(r => {
+      const li = el('li'), b = el('button'), t = el('span', 'ov-step-t');
+      t.append(r.title, el('small', null, [r.status, r.when].filter(Boolean).join(' · ')));
+      b.append(el('span', 'ov-step-n', r.key || '•'), t);
+      b.addEventListener('click', () => { pgv.sel.recent = r.key || r.title; pgvShow('recent'); });
+      li.append(b); ol.append(li);
     });
-    root.append(grid);
-
-    if (FIND.length) {
-      const open = FIND.filter(f => findState(f) === 'open').length;
-      section('spark', `Nalazi reviewa${findStale ? ` (review @${FINDINGS.head.slice(0, 7)})` : ''}`, el('span', 'ov-count', `${open}/${FIND.length}`));
-      const v = FINDINGS.verdict;
-      if (v?.why) root.append(el('div', 'ov-delta', `${v.merge ? 'Može u merge' : 'Još ne u merge'} · ${v.approve ? 'može approve' : 'bez approvea'}: ${v.why}`));
-      const ol = el('ol', 'ov-steps ov-find');
-      FIND.forEach(f => {
-        const li = el('li', 'fd-' + findState(f)), b = el('button');
-        b.append(el('span', `ov-step-n fd-n sev-${f.severity || 'low'}`, (FIND_LENS[f.lens] || ['•'])[0]),
-                 el('span', 'ov-step-t', `${f.title} — ${findOnLine(f) ? `${f.file.replace(/^.*\//, '')}:${f.line}` : 'općenito'}`));
-        b.addEventListener('click', () => rvvShow(f.id));
-        li.append(b);
-        ol.append(li);
-      });
-      root.append(ol);
-    }
-
-    const pane = activePane();
-    const targets = pane?.id === 'pane-teme' ? [] : overviewTargets();
-    if (targets.length) {
-      section(pane.id === 'pane-ekrani' ? 'list' : 'clock', pane.id === 'pane-ekrani' ? 'Koraci' : 'Stanice', el('span', 'ov-count', String(targets.length)));
-      const ol = el('ol', 'ov-steps');
-      targets.forEach((t, i) => {
-        const li = el('li'), b = el('button');
-        b.append(el('span', 'ov-step-n', String(i + 1)), el('span', 'ov-step-t', t.text));
-        b.addEventListener('click', () => t.el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-        li.append(b); ol.append(li);
-      });
-      root.append(ol);
-    }
-
+    root.append(ol);
+  }
+  function prCommentsOverview(root, section) {
     const mine = myComments();
     section('comment', 'Moji komentari', el('span', 'ov-count', String(mine.length)));
     if (postCanSend() && (mine.length || FIND.length)) root.lastElementChild.append(postButton());
@@ -2727,6 +2713,83 @@
       root.append(ol);
     } else root.append(el('div', 'ov-empty', 'Na PR-u još nema komentara.'));
     if (disc.fetchedAt) root.append(el('div', 'ov-hint', disc.live ? `Svježe s ${META.host === 'bitbucket' ? 'Bitbucketa' : META.host === 'azure' ? 'Azure DevOpsa' : 'GitHuba'} (pomoćnik).` : `Stanje od ${askWhen(Date.parse(disc.fetchedAt))}. Uz pokrenut pomoćnik osvježava se pri otvaranju toura.`));
+  }
+
+  function renderOverview() {
+    const root = document.getElementById('overview-view');
+    root.innerHTML = '';
+    if (META.prUrl) {
+      const links = el('div', 'ov-links');
+      const pr = ext(META.prUrl, '', 'ov-btn primary'); pr.append(icon(PROJECT ? 'file' : 'pr'), el('span', null, PROJECT ? 'Kod' : META.number ? `PR #${META.number}` : 'GitHub'), icon('external'));
+      const files = ext(PROJECT ? META.commitsUrl : META.filesUrl, '', 'ov-btn'); files.append(icon(PROJECT ? 'history' : 'file'), el('span', null, PROJECT ? 'Commiti' : 'Fajlovi'), icon('external'));
+      links.append(pr, files);
+      root.append(links);
+    }
+    const section = (iconName, title, extra) => {
+      const h = el('div', 'ov-section');
+      h.append(icon(iconName), el('span', null, title));
+      if (extra) h.append(extra);
+      root.append(h);
+    };
+
+    const firstWatch = document.querySelector('.watch li strong');
+    if (firstWatch) {
+      const w = el('button', 'ov-alert');
+      w.append(icon('alert'), el('span', 'ov-alert-text', firstWatch.firstChild.textContent.trim()), icon('arrow'));
+      w.addEventListener('click', () => firstWatch.closest('li').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      root.append(w);
+    }
+
+    if (PROJECT) recentOverview(root, section);
+    else section('grid', 'Što PR dira');
+    const grid = el('div', 'ov-topics');
+    Object.entries(TOPICS.topics || {}).forEach(([key, t]) => {
+      const n = key === 'settings' ? t.items.filter(i => !/\{\s*,?$/.test(i.text)).length : t.items.length;
+      if (!n || key === 'screens') return;
+      const b = el('button', 'ov-topic' + (HUMAN.flags?.[key] ? ' ' + HUMAN.flags[key] : ''));
+      b.append(icon(t.icon), el('span', 'ov-topic-name', t.label), el('span', 'ov-topic-n', String(n)));
+      b.title = HUMAN.summary?.[key] || '';
+      b.addEventListener('click', () => {
+        if (document.body.classList.contains('ed')) edShowPage('dashboard'); else showTab('teme');
+        const card = [...document.querySelectorAll('.topic')].find(c => c.querySelector('.name').textContent === t.label);
+        card?.click();
+      });
+      grid.append(b);
+    });
+    if (!PROJECT) root.append(grid);
+
+    if (FIND.length) {
+      const open = FIND.filter(f => findState(f) === 'open').length;
+      section('spark', `Nalazi reviewa${findStale ? ` (review @${FINDINGS.head.slice(0, 7)})` : ''}`, el('span', 'ov-count', `${open}/${FIND.length}`));
+      const v = FINDINGS.verdict;
+      if (v?.why) root.append(el('div', 'ov-delta', `${v.merge ? 'Može u merge' : 'Još ne u merge'} · ${v.approve ? 'može approve' : 'bez approvea'}: ${v.why}`));
+      const ol = el('ol', 'ov-steps ov-find');
+      FIND.forEach(f => {
+        const li = el('li', 'fd-' + findState(f)), b = el('button');
+        b.append(el('span', `ov-step-n fd-n sev-${f.severity || 'low'}`, (FIND_LENS[f.lens] || ['•'])[0]),
+                 el('span', 'ov-step-t', `${f.title} — ${findOnLine(f) ? `${f.file.replace(/^.*\//, '')}:${f.line}` : 'općenito'}`));
+        b.addEventListener('click', () => rvvShow(f.id));
+        li.append(b);
+        ol.append(li);
+      });
+      root.append(ol);
+    }
+
+    const pane = activePane();
+    const targets = pane?.id === 'pane-teme' ? [] : overviewTargets();
+    if (targets.length) {
+      section(pane.id === 'pane-ekrani' ? 'list' : 'clock', pane.id === 'pane-ekrani' ? 'Koraci' : 'Stanice', el('span', 'ov-count', String(targets.length)));
+      const ol = el('ol', 'ov-steps');
+      targets.forEach((t, i) => {
+        const li = el('li'), b = el('button');
+        b.append(el('span', 'ov-step-n', String(i + 1)), el('span', 'ov-step-t', t.text));
+        b.addEventListener('click', () => t.el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        li.append(b); ol.append(li);
+      });
+      root.append(ol);
+    }
+
+    if (!PROJECT) prCommentsOverview(root, section);
 
     section('spark', 'AI objašnjenja', el('span', 'ov-count', String(askSaved.length)));
     if (askSaved.length) {
@@ -4329,30 +4392,51 @@
     for (let n = a.from; n <= a.to; n++) if (!shown || a.line || shown.has(n)) lines.push(`${String(n).padStart(4)}${marked.has(n) ? mark : ' '} ${codeAt(n)}`);
     const notes = Object.entries(notesFor(a.file, a.side)).filter(([n]) => n >= a.from && n <= a.to).map(([n, t]) => `- ${n}: ${t}`);
     const st = SRC.files?.[a.file]?.status;
-    const fileKind = a.side === 'base' ? 'stari kod, prije PR-a' : st === 'A' ? 'novi fajl u PR-u' : st ? 'izmijenjen u PR-u' : 'nije dio PR-a';
+    const fileKind = PROJECT ? 'kod projekta' : a.side === 'base' ? 'stari kod, prije PR-a' : st === 'A' ? 'novi fajl u PR-u' : st ? 'izmijenjen u PR-u' : 'nije dio PR-a';
     const role = OUTLINE[a.file]?.['*'];
     const uses = askUsages(a);
     return [
       `Fajl: ${a.file} (${fileKind}), linije ${a.from}–${a.to}${a.member ? `, ${a.member}` : ''}${role ? `\nUloga fajla: ${role}` : ''}`,
-      old ? '(- = linija obrisana u PR-u)' : '(+ = linija dodana u PR-u)',
+      PROJECT ? '' : old ? '(- = linija obrisana u PR-u)' : '(+ = linija dodana u PR-u)',
       '```',
       ...lines,
       '```',
       notes.length ? 'Bilješke iz toura:\n' + notes.join('\n') : '',
       uses.hits.length ? `Gdje se ${uses.names.join(', ')} koristi (iz fajlova toura; možda nije sve, repo pretražuj samo ako ovo nije dovoljno):\n` + uses.hits.join('\n') : '',
-      askTalk(a.file),
+      PROJECT ? '' : askTalk(a.file),
       '',
       `Pitanje: ${a.turns[0]?.q || a.quick[0]}`,
     ].filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n');
   }
   // One Claude session per PR (in the helper): this overview goes only with the session's first question.
-  const askPr = () => `${META.repo || document.title}#${META.number || ''}@${String(META.head || '').slice(0, 7)}`;
+  const askPr = () => `${META.repo || document.title}#${PROJECT ? 'projekt' : META.number || ''}@${String(META.head || '').slice(0, 7)}`;
+  function projectPrime(title, story, areas, watch) {
+    const terms = [...document.querySelectorAll('.tour-footer dl dt')].map(dt => `- ${dt.textContent.trim()}: ${dt.nextElementSibling?.textContent.replace(/\s+/g, ' ').trim() || ''}`);
+    const files = Object.entries(OUTLINE).filter(([path, o]) => path !== '_story' && o['*']).map(([path, o]) => `- ${path}: ${o['*']}`);
+    const recent = RECENT.map(r => `- ${[r.key, r.title, r.status].filter(Boolean).join(' · ')}`);
+    return [
+      'Pomažeš kolegi koji upoznaje ovaj projekt. Ovo je uvod u projekt; nakon njega slijede pitanja o arhitekturi, domeni, pojedinim dijelovima koda i nedavnim taskovima.',
+      'Na svako pitanje odgovori na hrvatskom, jasno i kratko (najviše 12 rečenica), bez uvoda i bez ponavljanja pitanja. Domenske pojmove objasni običnim riječima i na konkretnom primjeru, pa pokaži gdje su u kodu (fajl i linija). Markdown samo za `kod`, liste i kratke blokove koda.',
+      `Radni folder je checkout repoa${META.repo ? ' ' + META.repo : ''}; čitaj i pretražuj ga (Read, Grep, Glob) kad treba. Tura je napravljena na commitu ${String(META.head || '').slice(0, 7) || '?'}; ako se radni folder razlikuje, reci to kad je bitno. Prvo pročitaj CLAUDE.md i docs koje on navodi, ako postoje.`,
+      '',
+      `Projekt: ${title}`,
+      story ? `Ukratko: ${story}` : '',
+      areas.length ? 'Područja:\n' + areas.join('\n') : '',
+      terms.length ? 'Pojmovnik:\n' + terms.join('\n') : '',
+      watch.length ? 'Na što paziti:\n' + watch.join('\n') : '',
+      files.length ? 'Ključni fajlovi:\n' + files.slice(0, 80).join('\n') : '',
+      recent.length ? 'Nedavni taskovi:\n' + recent.join('\n') : '',
+      '',
+      'Prvo pitanje:',
+    ].filter(Boolean).join('\n\n');
+  }
   function askPrime() {
     const title = document.querySelector('header.pr-head h1')?.textContent.trim() || document.title;
     const story = OUTLINE._story?.sentence || [ZOOM.story?.before, ZOOM.story?.after].filter(Boolean).join(' → ');
     const areas = (ZOOM.areas || []).map(x => `- ${x.name}: ${x.sum}`);
     const files = Object.entries(SRC.files || {}).filter(([, f]) => f.status).map(([path, f]) => `- ${path} (${f.status === 'A' ? 'novo' : f.status === 'D' ? 'obrisano' : 'izmijenjeno'})${OUTLINE[path]?.['*'] ? ': ' + OUTLINE[path]['*'] : ''}`);
     const watch = [...document.querySelectorAll('[id^="paziti-"]')].map(li => '- ' + li.textContent.replace(/\s+/g, ' ').trim());
+    if (PROJECT) return projectPrime(title, story, areas, watch);
     return [
       'Pomažeš kolegi koji radi code review tuđeg PR-a. Ovo je uvod u PR; nakon njega slijede pitanja o pojedinim dijelovima koda.',
       'Uz svako pitanje dobiješ i raspravu s PR-a o tom fajlu (tko je što pitao i što je autor odgovorio) i reviewerove neobjavljene komentare: koristi ih, ne ponavljaj već odgovoreno i reci kad se nešto u kodu ne slaže s onim što je autor u raspravi rekao.',
@@ -4881,7 +4965,7 @@ ${code}
 
   function zkStory() {
     const st = ZOOM.story || {}, cur = zkCurArea(), wrap = el('div', 'zk-story');
-    wrap.append(el('p', 'zk-h', 'Priča · cijeli PR u jednoj rečenici'));
+    wrap.append(el('p', 'zk-h', PROJECT ? 'Priča · cijeli projekt u nekoliko rečenica' : 'Priča · cijeli PR u jednoj rečenici'));
     const sentence = el('p', 'zk-sentence');
     (st.segments || []).forEach(([text, area]) => {
       if (!area) { sentence.append(text); return; }
@@ -5531,7 +5615,7 @@ ${code}
   const RV_SEV = [['high', 'High · kritično'], ['med', 'Med · srednje'], ['low', 'Low · sitnice i pitanja']];
   /* ===== Moji komentari, Na što paziti, AI objašnjenja: svaka je svoja stranica sa svojim URL-om, kao Code review ===== */
   const pgv = { kind: 'mine', sel: {}, show: 'all', roundShow: 'me', roundEdit: null };
-  const PGV_TITLE = { flow: 'Tok podataka', round: 'Što je riješeno', mine: 'Moji komentari', watch: 'Na što paziti', ai: 'AI objašnjenja' };
+  const PGV_TITLE = { recent: 'Nedavno', flow: 'Tok podataka', round: 'Što je riješeno', mine: 'Moji komentari', watch: 'Na što paziti', ai: 'AI objašnjenja' };
   const PGV_STATE = { nacrt: ['✦', 'nacrt'], spremno: ['•', 'spremno'], poslano: ['✓', 'poslano'], odbaceno: ['–', 'odbačeno'] };
   function pgvIsOpen() { const e = document.getElementById('pgv'); return !!e && !e.hidden; }
   function pgvShow(kind) {
@@ -5583,6 +5667,7 @@ ${code}
   function pgvItems(kind) {
     if (kind === 'round') return roundItems();
     if (kind === 'flow') return flowItems();
+    if (kind === 'recent') return recentItems();
     if (kind === 'mine') {
       const state = x => x.posted ? 'poslano' : x.dismissed ? 'odbaceno' : x.ai && !x.reviewed ? 'nacrt' : 'spremno';
       const lines = myComments().slice().sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line).map(c => ({
@@ -5657,9 +5742,9 @@ ${code}
       b.addEventListener('click', () => { pgv.sel[kind] = x.id; pgvRender(); });
       list.append(kind === 'mine' ? pgvMineRow(x, b) : kind === 'round' ? roundRow(x, b) : b);
     });
-    if (!shown.length) list.append(el('div', 'rvw-empty', { flow: 'Za ovaj PR nema opisanog toka podataka.', round: 'Nema niti za ovaj filter.', mine: 'Nema komentara za ovaj filter. Komentar dodaješ s + uz liniju koda.', watch: 'Za ovaj PR nema posebnih upozorenja.', ai: 'Još ništa. Klikni ✦ uz liniju koda i pitaj Claudea, pitanja i odgovori se spremaju ovdje.' }[kind]));
+    if (!shown.length) list.append(el('div', 'rvw-empty', { recent: 'Nema nedavnih taskova.', flow: 'Za ovaj PR nema opisanog toka podataka.', round: 'Nema niti za ovaj filter.', mine: 'Nema komentara za ovaj filter. Komentar dodaješ s + uz liniju koda.', watch: 'Za ovaj PR nema posebnih upozorenja.', ai: 'Još ništa. Klikni ✦ uz liniju koda i pitaj Claudea, pitanja i odgovori se spremaju ovdje.' }[kind]));
     const sel = shown.find(x => x.id === pgv.sel[kind]);
-    if (sel) detail.append(...(kind === 'flow' ? flowDetail(sel) : kind === 'round' ? roundDetail(sel) : kind === 'mine' ? pgvMineDetail(sel) : kind === 'watch' ? pgvWatchDetail(sel) : pgvAiDetail(sel)));
+    if (sel) detail.append(...(kind === 'recent' ? recentDetail(sel) : kind === 'flow' ? flowDetail(sel) : kind === 'round' ? roundDetail(sel) : kind === 'mine' ? pgvMineDetail(sel) : kind === 'watch' ? pgvWatchDetail(sel) : pgvAiDetail(sel)));
     body.append(list, detail);
     root.append(head, body);
     box.append(root);
@@ -5733,6 +5818,138 @@ ${code}
     acts.append(del);
     out.push(acts);
     return out;
+  }
+  /* ===== Nedavno (tura kroz projekt): taskovi i commiti na kojima se zadnje radilo, s razgovorom o svakom ===== */
+  const RECENT_STATE = { progress: ['▶', 'U radu'], review: ['◐', 'Na reviewu'], done: ['✓', 'Gotovo'], todo: ['○', 'Na redu'] };
+  const RC_ASK_KEY = PR_KEY + ':recentask';
+  const rc = { busy: false, ctrl: null, q: '', chat: dbStore(RC_ASK_KEY, {}) };
+  const recentId = r => r.key || r.title;
+  function recentItems() {
+    const order = Object.keys(RECENT_STATE);
+    return RECENT.slice().sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).map(r => ({
+      id: recentId(r), group: (RECENT_STATE[r.state] || ['', 'Ostalo'])[1], ic: (RECENT_STATE[r.state] || ['•'])[0],
+      t: r.title, st: r.key || '', w: [r.area, r.when].filter(Boolean).join(' · '), r }));
+  }
+  function recentDetail(x) {
+    const r = x.r, out = [el('h3', 'pgv-h', r.title)];
+    out.push(el('div', 'rvw-where', [r.key, r.status, r.area, r.when].filter(Boolean).join(' · ')));
+    if (r.summary) { const t = el('div', 'pgv-text'); t.innerHTML = askMd(r.summary); out.push(t); }
+    if (r.files?.length) {
+      const box = el('div', 'pgv-acts');
+      r.files.forEach(path => {
+        const inPage = !!SRC.files?.[path];
+        const b = inPage ? el('button', 'link-btn', path.split('/').pop()) : ext(fileAtHead(path), path.split('/').pop() + ' ↗', 'link-btn');
+        b.title = path;
+        if (inPage) { b.type = 'button'; b.addEventListener('click', () => pgvToCode(() => pgvOpenLine(path, 'head', null))); }
+        box.append(b);
+      });
+      out.push(el('div', 'rvw-grp', 'Fajlovi'), box);
+    }
+    if (r.links?.length) {
+      const box = el('div', 'pgv-acts');
+      r.links.forEach(l => box.append(ext(l.url, l.label + ' ↗', 'link-btn')));
+      out.push(box);
+    }
+    out.push(...recentAi(r));
+    return out;
+  }
+  function recentPrompt(r, text) {
+    const asked = (rc.chat[recentId(r)] || []).filter(m => m.who === 'me').slice(-4, -1).map(m => '- ' + m.text);
+    return [
+      `Pitanje iz pogleda Nedavno u turi kroz projekt${META.repo ? ' ' + META.repo : ''}. Kolega upoznaje projekt; objasni ovu stavku u kodu kakav je sad (commit ${String(META.head || '').slice(0, 7)}). Odgovaraj na hrvatskom, kratko i konkretno, s fajlovima i linijama gdje pomažu.`,
+      `Stavka (JSON): ${JSON.stringify(r)}`,
+      asked.length ? `Ranije sam o ovome pitao:\n${asked.join('\n')}` : '',
+      '',
+      `Pitanje: ${text}`,
+    ].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n');
+  }
+  async function recentAsk(r, text) {
+    text = (text || '').trim();
+    if (!text || rc.busy) return;
+    const id = recentId(r), chat = (rc.chat[id] ||= []);
+    const ans = { who: 'ai', text: '', status: 'Claude čita…', at: Date.now() };
+    chat.push({ who: 'me', text, at: Date.now() }, ans);
+    rc.busy = true; rc.q = '';
+    pgvRender();
+    try {
+      if (!askCfg.key) { ans.err = 'Upiši ključ pomoćnika (ispod), pa pitaj ponovno.'; return; }
+      if (!(await askPing())) { ans.err = 'Pomoćnik se ne javlja. Pokreni ga pa pitaj ponovno.'; return; }
+      rc.ctrl = new AbortController();
+      let steps = 0;
+      const body = { key: askCfg.key, pr: askPr(), prime: askPrime(), prompt: recentPrompt(r, text), base: askCfg.session || '', speed: askCfg.speed || 'fast' };
+      const err = await askStream(body, rc.ctrl.signal, ev => {
+        if (!ev) return recentRenderChat(r);
+        if (ev.t === 'text') { ans.text += ev.d; ans.status = ''; }
+        else if (ev.t === 'tool') ans.status = askStep(ev, ++steps);
+        else if (ev.t === 'session') { askTurnNo = ev.turn; if (ev.fresh) ans.status = 'Prvo pitanje: Claude čita uvod u projekt…'; }
+        else if (ev.t === 'done') { ans.status = ''; askTurnNo = ev.turn; }
+        else if (ev.t === 'error') ans.err = ev.m;
+      });
+      if (err === 'key') ans.err = 'Pogrešan ključ pomoćnika. Upiši onaj koji pomoćnik ispiše.';
+      else if (err) ans.err = err;
+    } catch (e) {
+      ans.err = e.name === 'AbortError' ? 'Zaustavljeno.' : 'Pomoćnik se ne javlja. Je li pokrenut?';
+    } finally {
+      rc.busy = false;
+      if (ans.status === 'Claude čita…') ans.status = '';
+      rc.chat[id] = chat.filter(m => m.who === 'me' || m.text);
+      dbPut(RC_ASK_KEY, rc.chat);
+      if (pgvIsOpen() && pgv.kind === 'recent') pgvRender();
+    }
+  }
+  function recentChatList(r) {
+    const box = el('div', 'db-chat');
+    (rc.chat[recentId(r)] || []).forEach(m => {
+      const w = el('div', 'm ' + m.who);
+      if (m.who === 'me') w.append(el('span', 'who', 'TI'), el('div', 'q', m.text));
+      else {
+        const a = el('div', 'a');
+        a.innerHTML = askMd(m.text || '');
+        w.append(el('span', 'who', '✦ AI'), a);
+        if (m.err) w.append(el('div', 'err', m.err));
+        if (m.status) w.append(el('div', 'st', m.status));
+      }
+      box.append(w);
+    });
+    return box;
+  }
+  function recentRenderChat(r) {
+    document.querySelector('#pgv .rvw-ai .db-chat')?.replaceWith(recentChatList(r));
+    const d = document.querySelector('#pgv .rvw-detail');
+    if (d && d.scrollHeight - d.scrollTop - d.clientHeight < 160) d.scrollTop = d.scrollHeight;
+  }
+  function recentAi(r) {
+    const id = recentId(r), box = el('div', 'rvw-ai'), hd = el('div', 'hd'), chat = rc.chat[id] || [];
+    hd.append(el('b', null, '✦ Pitaj AI o ovome'));
+    if (chat.length) hd.append(dbBtn('db-clear', 'očisti', 'Očisti ovaj razgovor', () => { delete rc.chat[id]; dbPut(RC_ASK_KEY, rc.chat); pgvRender(); }));
+    box.append(hd);
+    if (!chat.length) {
+      const sug = el('div', 'sug');
+      ['Objasni mi ovo jednostavno, na primjeru.', 'Gdje je to u kodu i kako teče?', 'Na što trebam paziti ako ovdje nešto mijenjam?'].forEach(q => {
+        const b = dbBtn('db-sugb', null, null, () => recentAsk(r, q)); b.append(el('span', 'gt', '›'), q); sug.append(b);
+      });
+      box.append(sug);
+    }
+    box.append(recentChatList(r));
+    if (!askCfg.key) {
+      const k = el('label', 'db-key'), i = el('input');
+      i.placeholder = 'Ključ pomoćnika (ispiše ga pomoćnik pri pokretanju)';
+      i.addEventListener('change', () => { askCfg.key = i.value.trim(); askSave(); pgvRender(); });
+      k.append('Za pitanja treba lokalni pomoćnik: ', i);
+      box.append(k);
+    }
+    const form = el('div', 'db-aif'), ta = el('textarea'), send = dbBtn('db-send' + (rc.busy ? ' busy' : ''), rc.busy ? 'Stani' : 'Pošalji', null, () => rc.busy ? rc.ctrl?.abort() : recentAsk(r, ta.value));
+    ta.rows = 2;
+    ta.placeholder = 'Pitaj o ovome…  (Enter šalje)';
+    ta.value = rc.q;
+    ta.disabled = rc.busy;
+    ta.addEventListener('input', () => { rc.q = ta.value; });
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); recentAsk(r, ta.value); }
+      if (e.key === 'Escape') { e.stopPropagation(); ta.blur(); }
+    });
+    form.append(ta, send);
+    return [box, form];
   }
   /* ===== Što je riješeno: druga runda reviewa po niti. Presude i nacrti odgovora dolaze iz round.json (review_round.py + Claude);
      spremljen odgovor je opći komentar s replyTo, pa ide kroz isto slanje kao ostali komentari. ===== */
@@ -7157,7 +7374,7 @@ ${code}
       return b;
     };
     item('dash', 'dash', 'Dashboard', () => edShowPage('dashboard'));
-    item('files', 'file', 'Fajlovi PR-a (Ctrl+B)', edShowFiles);
+    item('files', 'file', PROJECT ? 'Ključni fajlovi (Ctrl+B)' : 'Fajlovi PR-a (Ctrl+B)', edShowFiles);
     bar.append(el('div', 'sep'));
     [['ekrani', 'layout', 'Ekrani'], ['iza', 'clock', 'Tura kroz kod']].forEach(([pane, ic, title]) => {
       const tab = document.querySelector(`.tabs button[data-pane="${pane}"]`);
@@ -7169,8 +7386,9 @@ ${code}
     if (dbHas) item('db', 'database', 'Baza (što PR radi bazi)', () => dbIsOpen() ? dbClose() : dbShow());
     if (FIND.length) item('review', 'review', 'Code review (nalazi)', () => rvvIsOpen() ? rvvClose() : rvvShow());
     if (FLOW_SCENARIOS.length) item('flow', 'flow', 'Tok podataka (jedno izvršavanje s pravim vrijednostima)', () => pgvIsOpen() && pgv.kind === 'flow' ? pgvClose() : pgvShow('flow'));
+    if (RECENT.length) item('recent', 'history', 'Nedavno (taskovi i commiti)', () => pgvIsOpen() && pgv.kind === 'recent' ? pgvClose() : pgvShow('recent'));
     if (ROUND_THREADS.length) item('round', 'check', 'Što je riješeno (odgovori na tvoj review)', () => pgvIsOpen() && pgv.kind === 'round' ? pgvClose() : pgvShow('round'));
-    [['watch', 'alert', 'Na što paziti'], ['mine', 'comment', 'Moji komentari'], ['ai', 'spark', 'AI objašnjenja']].forEach(([key, ic, title]) =>
+    [['watch', 'alert', 'Na što paziti'], ...(PROJECT ? [] : [['mine', 'comment', 'Moji komentari']]), ['ai', 'spark', 'AI objašnjenja']].forEach(([key, ic, title]) =>
       item(key, ic, title, () => pgvIsOpen() && pgv.kind === key ? pgvClose() : pgvShow(key)));
     document.body.append(bar);
     document.body.classList.add('has-act');
@@ -7183,7 +7401,7 @@ ${code}
     const set = (key, on) => bar.querySelector(`[data-act="${key}"]`)?.classList.toggle('on', on);
     const split = document.body.classList.contains('split');
     const away = zk.open || dbIsOpen() || rvvIsOpen() || pgvIsOpen();
-    ['flow', 'round', 'watch', 'mine', 'ai'].forEach(key => set(key, pgvIsOpen() && pgv.kind === key));
+    ['recent', 'flow', 'round', 'watch', 'mine', 'ai'].forEach(key => set(key, pgvIsOpen() && pgv.kind === key));
     set('files', !away && edPage === 'files');
     set('zoom', zk.open);
     set('db', dbIsOpen());
@@ -8236,7 +8454,7 @@ ${code}
   const paneHasContent = {
     ekrani: !!document.querySelector('#pane-ekrani .shot, #pane-ekrani .step, #pane-ekrani .compare'),
     iza: LANES.length > 0 || !!document.querySelector('#pane-iza .diagram'),
-    teme: true,
+    teme: !PROJECT,
   };
   document.querySelectorAll('.tabs button').forEach(b => { if (!paneHasContent[b.dataset.pane]) b.hidden = true; });
   addEventListener('DOMContentLoaded', () => {
