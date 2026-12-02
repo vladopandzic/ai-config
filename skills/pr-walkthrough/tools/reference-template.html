@@ -716,6 +716,9 @@
   .rvw-item.v-djelomicno .ic, .rvw-item.v-djelomicno .st { color: var(--amb); }
   .rvw-item.v-ne_stoji .ic, .rvw-item.v-ne_stoji .st { color: var(--red); }
   .check-status { flex-basis: 100%; font: 12.5px/1.45 var(--sans); color: var(--fg2); }
+  .check-status.busy { color: var(--fg); padding: 5px 10px; border-left: 3px solid var(--blue); background: var(--blue-bg); }
+  .check-busy::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: check-spin .8s linear infinite; }
+  @keyframes check-spin { to { transform: rotate(360deg); } }
   .check-result { margin-top: 8px; padding: 6px 10px; border-left: 3px solid var(--rule2); font: 13px/1.45 var(--sans); color: var(--fg2); }
   .check-result b { color: var(--fg); }
   .check-result.stoji { border-left-color: var(--add); }
@@ -2840,10 +2843,21 @@
 
   /* ===== Provjeri spremne: prije slanja Claude jednim temeljitim prolazom provjeri sve spremne komentare u kodu ===== */
   const CHECK_LOOK = { stoji: ['✓', 'stoji'], djelomicno: ['◐', 'djelomično'], ne_stoji: ['✗', 'ne stoji'] };
-  const check = { busy: false, status: '', note: '', ctrl: null };
+  const check = { busy: false, status: '', note: '', ctrl: null, started: 0, steps: 0, size: 0, timer: null };
+  const commentFinding = c => findById(c.finding || Object.keys(saved.generals).find(id => saved.generals[id] === c));
+  // still word for word the review's draft, and pr-review's blind verifier confirmed it: a second check adds nothing
+  function preVerified(c) {
+    const f = commentFinding(c);
+    return !!f && f.verifier?.verdict === 'potvrđeno' && String(f.draft || '').trim() === String(c.text || '').trim();
+  }
   // a check counts only for the exact text and PR version it looked at
-  const checkOf = c => c.check && c.check.head === META.head && c.check.text === c.text ? c.check : null;
-  const checkReady = () => [...myComments(), ...myGenerals().filter(g => !g.replyTo).map(g => saved.generals[g.id])].filter(c => !c.posted && !c.dismissed && !(c.ai && !c.reviewed));
+  const checkOf = c => c.check && c.check.head === META.head && c.check.text === c.text ? c.check
+    : preVerified(c) ? { head: META.head, text: c.text, verdict: 'stoji', why: 'potvrdio ga je provjeravač u reviewu, a tekst nisi mijenjao' } : null;
+  const checkReady = () => [...myComments(), ...myGenerals().filter(g => !g.replyTo).map(g => saved.generals[g.id])].filter(c => !c.posted && !c.dismissed && !(c.ai && !c.reviewed) && !checkOf(c));
+  function checkProgress() {
+    const secs = Math.round((Date.now() - check.started) / 1000), time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    return `Claude provjerava ${check.size} ${hrPlural(check.size, 'komentar', 'komentara', 'komentara')} u kodu · ${check.steps} ${hrPlural(check.steps, 'korak', 'koraka', 'koraka')} · ${time}${check.status ? ' · ' + check.status : ''}`;
+  }
   function checkProof(c) {
     const f = findById(c.finding || Object.keys(saved.generals).find(id => saved.generals[id] === c));
     if (!f) return '';
@@ -2913,7 +2927,7 @@
   }
   function checkShowStatus() {
     const line = document.querySelector('#pgv .check-status');
-    if (line) line.textContent = check.status || check.note;
+    if (line) line.textContent = check.busy ? checkProgress() : check.note;
     else if (pgvIsOpen()) pgvRender();
   }
   async function checkRun() {
@@ -2923,7 +2937,8 @@
     if (!check.note && !(await askPing())) check.note = 'Pomoćnik se ne javlja. Pokreni ga u folderu repoa (python pr-walkthrough-ask.py) pa probaj ponovno.';
     if (check.note) { pgvRender(); return; }
     check.busy = true; check.ctrl = new AbortController();
-    check.status = `Claude provjerava ${list.length} ${hrPlural(list.length, 'komentar', 'komentara', 'komentara')} u kodu, obično nekoliko minuta…`;
+    Object.assign(check, { started: Date.now(), steps: 0, size: list.length, status: 'obično nekoliko minuta' });
+    check.timer = setInterval(checkShowStatus, 1000);
     pgvRender();
     let json = '', steps = 0, err = '';
     try {
@@ -2933,7 +2948,7 @@
       err = await askStream(body, check.ctrl.signal, ev => {
         if (!ev) return checkShowStatus();
         if (ev.t === 'text') json += ev.d;
-        else if (ev.t === 'tool') check.status = `Provjera: ${askStep(ev, ++steps)}`;
+        else if (ev.t === 'tool') { check.steps = ++steps; check.status = askStep(ev, steps); }
         else if (ev.t === 'error') err = ev.m;
       });
       if (err === 'key') err = 'Pogrešan ključ pomoćnika. Upiši onaj koji pomoćnik ispiše.';
@@ -2941,6 +2956,7 @@
       err = e.name === 'AbortError' ? 'Provjera zaustavljena.' : 'Pomoćnik se ne javlja. Je li pokrenut?';
     } finally {
       check.busy = false; check.status = '';
+      clearInterval(check.timer);
     }
     check.note = err || checkApply(list, json);
     renderMine();
@@ -3218,7 +3234,7 @@
         if (it.finding) where.append(el('em', null, `iz nalaza ${it.finding}`));
         if (it.unreviewed) where.append(el('em', 'warn', '✦ nacrt iz razgovora, nisi ga pregledao'));
         if (it.verified) where.append(el('em', it.verified.verdict === 'stoji' ? null : 'warn', it.verified.fixed ? 'provjera: ispravljeno' : `provjera: ${CHECK_LOOK[it.verified.verdict][1]}`));
-        else if (needsCheck && !it.unreviewed) where.append(el('em', 'warn', 'nije provjereno: prvo ✦ Provjeri spremne'));
+        else if (needsCheck && !it.unreviewed) where.append(el('em', 'warn', 'nije provjereno: prvo ✦ Provjeri u Moji komentari'));
         if (findUnproven(findById(it.finding)) && it.verified?.verdict !== 'stoji') where.append(el('em', 'warn', 'nalaz nije verificiran'));
         txt.innerHTML = commentMd(it.body);
         row.append(cb, where, txt);
@@ -3353,7 +3369,7 @@
   function appendCheck(box, c) {
     const verified = checkOf(c);
     if (verified) box.append(checkView(verified));
-    else if (c.check && !c.posted) box.append(el('div', 'check-result stale', 'Provjera je bila za stariju verziju komentara ili PR-a. Pokreni „Provjeri spremne” ponovno.'));
+    else if (c.check && !c.posted) box.append(el('div', 'check-result stale', 'Provjera je bila za stariju verziju komentara ili PR-a. Pokreni ✦ Provjeri u Moji komentari ponovno.'));
     if (c.suggested) {
       const sg = el('div', 'ai-suggest'), st = el('div', 'my-comment-text'), bar = el('div', 'ai-suggest-bar');
       st.innerHTML = commentMd(c.suggested.text);
@@ -5721,16 +5737,17 @@ ${code}
         });
         head.append(bulk);
       }
-      const verify = el('button', 'export-btn', check.busy ? 'Zaustavi provjeru' : '✦ Provjeri spremne');
+      const toCheck = checkReady().length;
+      const verify = el('button', 'export-btn' + (check.busy ? ' check-busy' : ''), check.busy ? 'Zaustavi provjeru' : `✦ Provjeri ${toCheck} ${hrPlural(toCheck, 'neprovjeren', 'neprovjerena', 'neprovjerenih')}`);
       verify.type = 'button';
-      verify.title = 'Claude u kodu provjeri svaki komentar spreman za slanje: stoji li, ponavlja li se, proturječi li drugom. Ništa ne šalje.';
+      verify.title = 'Claude u kodu provjeri komentare koje još nitko nije provjerio (tvoje, izmijenjene, iz razgovora): stoji li, ponavlja li se, proturječi li drugom. Komentare koje je potvrdio provjeravač iz reviewa, a nisi ih mijenjao, preskače. Ništa ne šalje.';
       verify.addEventListener('click', checkRun);
       const exp = el('button', 'export-btn', 'Izvezi ↓');
       exp.addEventListener('click', exportComments);
-      if (all.length) head.append(verify);
+      if (check.busy || toCheck) head.append(verify);
       if (postCanSend()) head.append(postButton());
       if (all.length) head.append(exp);
-      if (check.status || check.note) head.append(el('div', 'check-status', check.status || check.note));
+      if (check.busy || check.note) head.append(el('div', 'check-status' + (check.busy ? ' busy' : ''), check.busy ? checkProgress() : check.note));
     }
     const body = el('div', 'rvw-body'), list = el('div', 'rvw-list'), detail = el('div', 'rvw-detail');
     let group = null;
@@ -5780,6 +5797,7 @@ ${code}
       out.push(box);
       if (f) { const go = el('button', 'link-btn', 'Uredi u Code reviewu ↗'); go.type = 'button'; go.addEventListener('click', () => rvvShow(f.id)); out.push(go); }
       if (x.g.replyTo && ROUND_THREADS.some(t => t.id === x.g.replyTo)) { const go = el('button', 'link-btn', 'Otvori nit u Što je riješeno ↗'); go.type = 'button'; go.addEventListener('click', () => { pgv.sel.round = 'R' + x.g.replyTo; pgvShow('round'); }); out.push(go); }
+      out.push(...commentAi(saved.generals[x.g.id] || x.g, 'g:' + x.g.id, f));
       return out;
     }
     const c = x.c, where = el('div', 'rvw-where'), go = el('button', 'link-btn', `${c.file}:${c.line} ↗`);
@@ -5790,7 +5808,7 @@ ${code}
     const out = [where], code = rvwSnippet(c.file, c.side, c.line), view = commentView(c);
     if (code) out.push(code);
     view.querySelector('[data-edit]')?.addEventListener('click', e => { e.stopPropagation(); pgvEdit(c); });
-    out.push(view);
+    out.push(view, ...commentAi(c, ckey(c.file, c.side, c.line), c.finding ? findById(c.finding) : null));
     return out;
   }
   function pgvWatchDetail(x) {
@@ -5822,7 +5840,7 @@ ${code}
   /* ===== Nedavno (tura kroz projekt): taskovi i commiti na kojima se zadnje radilo, s razgovorom o svakom ===== */
   const RECENT_STATE = { progress: ['▶', 'U radu'], review: ['◐', 'Na reviewu'], done: ['✓', 'Gotovo'], todo: ['○', 'Na redu'] };
   const RC_ASK_KEY = PR_KEY + ':recentask';
-  const rc = { busy: false, ctrl: null, q: '', chat: dbStore(RC_ASK_KEY, {}) };
+  const rc = pgvChatState(RC_ASK_KEY);
   const recentId = r => r.key || r.title;
   function recentItems() {
     const order = Object.keys(RECENT_STATE);
@@ -5863,25 +5881,32 @@ ${code}
       `Pitanje: ${text}`,
     ].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n');
   }
-  async function recentAsk(r, text) {
+  function recentAi(r) {
+    return pgvChatBox(rc, recentId(r), '✦ Pitaj AI o ovome',
+      ['Objasni mi ovo jednostavno, na primjeru.', 'Gdje je to u kodu i kako teče?', 'Na što trebam paziti ako ovdje nešto mijenjam?'],
+      text => recentPrompt(r, text), 'Pitaj o ovome…  (Enter šalje)');
+  }
+  /* ===== Razgovor s AI-jem uz stavku u desnom panelu (Nedavno, Moji komentari); pamti se po stavci ===== */
+  function pgvChatState(key) { return { key, busy: false, ctrl: null, q: '', chat: dbStore(key, {}) }; }
+  async function pgvChatAsk(st, id, prompt, text) {
     text = (text || '').trim();
-    if (!text || rc.busy) return;
-    const id = recentId(r), chat = (rc.chat[id] ||= []);
+    if (!text || st.busy) return;
+    const chat = (st.chat[id] ||= []);
     const ans = { who: 'ai', text: '', status: 'Claude čita…', at: Date.now() };
     chat.push({ who: 'me', text, at: Date.now() }, ans);
-    rc.busy = true; rc.q = '';
+    st.busy = true; st.q = '';
     pgvRender();
     try {
       if (!askCfg.key) { ans.err = 'Upiši ključ pomoćnika (ispod), pa pitaj ponovno.'; return; }
       if (!(await askPing())) { ans.err = 'Pomoćnik se ne javlja. Pokreni ga pa pitaj ponovno.'; return; }
-      rc.ctrl = new AbortController();
+      st.ctrl = new AbortController();
       let steps = 0;
-      const body = { key: askCfg.key, pr: askPr(), prime: askPrime(), prompt: recentPrompt(r, text), base: askCfg.session || '', speed: askCfg.speed || 'fast' };
-      const err = await askStream(body, rc.ctrl.signal, ev => {
-        if (!ev) return recentRenderChat(r);
+      const body = { key: askCfg.key, pr: askPr(), prime: askPrime(), prompt: prompt(text), base: askCfg.session || '', speed: askCfg.speed || 'fast' };
+      const err = await askStream(body, st.ctrl.signal, ev => {
+        if (!ev) return pgvChatRender(st, id);
         if (ev.t === 'text') { ans.text += ev.d; ans.status = ''; }
         else if (ev.t === 'tool') ans.status = askStep(ev, ++steps);
-        else if (ev.t === 'session') { askTurnNo = ev.turn; if (ev.fresh) ans.status = 'Prvo pitanje: Claude čita uvod u projekt…'; }
+        else if (ev.t === 'session') { askTurnNo = ev.turn; if (ev.fresh) ans.status = PROJECT ? 'Prvo pitanje: Claude čita uvod u projekt…' : 'Prvo pitanje o ovom PR-u: Claude čita uvod u PR…'; }
         else if (ev.t === 'done') { ans.status = ''; askTurnNo = ev.turn; }
         else if (ev.t === 'error') ans.err = ev.m;
       });
@@ -5890,16 +5915,16 @@ ${code}
     } catch (e) {
       ans.err = e.name === 'AbortError' ? 'Zaustavljeno.' : 'Pomoćnik se ne javlja. Je li pokrenut?';
     } finally {
-      rc.busy = false;
+      st.busy = false;
       if (ans.status === 'Claude čita…') ans.status = '';
-      rc.chat[id] = chat.filter(m => m.who === 'me' || m.text);
-      dbPut(RC_ASK_KEY, rc.chat);
-      if (pgvIsOpen() && pgv.kind === 'recent') pgvRender();
+      st.chat[id] = chat.filter(m => m.who === 'me' || m.text);
+      dbPut(st.key, st.chat);
+      if (pgvIsOpen()) pgvRender();
     }
   }
-  function recentChatList(r) {
+  function pgvChatList(st, id) {
     const box = el('div', 'db-chat');
-    (rc.chat[recentId(r)] || []).forEach(m => {
+    (st.chat[id] || []).forEach(m => {
       const w = el('div', 'm ' + m.who);
       if (m.who === 'me') w.append(el('span', 'who', 'TI'), el('div', 'q', m.text));
       else {
@@ -5913,24 +5938,22 @@ ${code}
     });
     return box;
   }
-  function recentRenderChat(r) {
-    document.querySelector('#pgv .rvw-ai .db-chat')?.replaceWith(recentChatList(r));
+  function pgvChatRender(st, id) {
+    document.querySelector('#pgv .rvw-ai .db-chat')?.replaceWith(pgvChatList(st, id));
     const d = document.querySelector('#pgv .rvw-detail');
     if (d && d.scrollHeight - d.scrollTop - d.clientHeight < 160) d.scrollTop = d.scrollHeight;
   }
-  function recentAi(r) {
-    const id = recentId(r), box = el('div', 'rvw-ai'), hd = el('div', 'hd'), chat = rc.chat[id] || [];
-    hd.append(el('b', null, '✦ Pitaj AI o ovome'));
-    if (chat.length) hd.append(dbBtn('db-clear', 'očisti', 'Očisti ovaj razgovor', () => { delete rc.chat[id]; dbPut(RC_ASK_KEY, rc.chat); pgvRender(); }));
+  function pgvChatBox(st, id, title, suggestions, prompt, placeholder) {
+    const box = el('div', 'rvw-ai'), hd = el('div', 'hd'), chat = st.chat[id] || [], ask = text => pgvChatAsk(st, id, prompt, text);
+    hd.append(el('b', null, title));
+    if (chat.length) hd.append(dbBtn('db-clear', 'očisti', 'Očisti ovaj razgovor', () => { delete st.chat[id]; dbPut(st.key, st.chat); pgvRender(); }));
     box.append(hd);
     if (!chat.length) {
       const sug = el('div', 'sug');
-      ['Objasni mi ovo jednostavno, na primjeru.', 'Gdje je to u kodu i kako teče?', 'Na što trebam paziti ako ovdje nešto mijenjam?'].forEach(q => {
-        const b = dbBtn('db-sugb', null, null, () => recentAsk(r, q)); b.append(el('span', 'gt', '›'), q); sug.append(b);
-      });
+      suggestions.forEach(q => { const b = dbBtn('db-sugb', null, null, () => ask(q)); b.append(el('span', 'gt', '›'), q); sug.append(b); });
       box.append(sug);
     }
-    box.append(recentChatList(r));
+    box.append(pgvChatList(st, id));
     if (!askCfg.key) {
       const k = el('label', 'db-key'), i = el('input');
       i.placeholder = 'Ključ pomoćnika (ispiše ga pomoćnik pri pokretanju)';
@@ -5938,18 +5961,49 @@ ${code}
       k.append('Za pitanja treba lokalni pomoćnik: ', i);
       box.append(k);
     }
-    const form = el('div', 'db-aif'), ta = el('textarea'), send = dbBtn('db-send' + (rc.busy ? ' busy' : ''), rc.busy ? 'Stani' : 'Pošalji', null, () => rc.busy ? rc.ctrl?.abort() : recentAsk(r, ta.value));
+    const form = el('div', 'db-aif'), ta = el('textarea'), send = dbBtn('db-send' + (st.busy ? ' busy' : ''), st.busy ? 'Stani' : 'Pošalji', null, () => st.busy ? st.ctrl?.abort() : ask(ta.value));
     ta.rows = 2;
-    ta.placeholder = 'Pitaj o ovome…  (Enter šalje)';
-    ta.value = rc.q;
-    ta.disabled = rc.busy;
-    ta.addEventListener('input', () => { rc.q = ta.value; });
+    ta.placeholder = placeholder;
+    ta.value = st.q;
+    ta.disabled = st.busy;
+    ta.addEventListener('input', () => { st.q = ta.value; });
     ta.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); recentAsk(r, ta.value); }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(ta.value); }
       if (e.key === 'Escape') { e.stopPropagation(); ta.blur(); }
     });
     form.append(ta, send);
     return [box, form];
+  }
+  /* ===== Pitaj AI o mom komentaru: što komentar (ili Claudeov prijedlog nove verzije) znači, jednostavnim riječima ===== */
+  const mca = pgvChatState(PR_KEY + ':commentask');
+  function commentAiSuggest(c) {
+    const out = ['Objasni mi ovaj komentar jednostavno, na konkretnom primjeru.'];
+    if (c.suggested) out.push('Objasni mi predloženu novu verziju i po čemu se razlikuje od mog teksta.');
+    if (/\?/.test(c.suggested?.text || c.text)) out.push('Što bi ti odgovorio na pitanje iz komentara i zašto?');
+    out.push('Je li ovo točno? Provjeri u kodu.');
+    return out;
+  }
+  function commentAiPrompt(c, id, f, text) {
+    const lines = c.file ? linesOf(c.file, c.side || 'head') : null;
+    const from = lines ? Math.max(1, c.line - 12) : 0, to = lines ? Math.min(lines.length, c.line + 12) : 0;
+    const code = lines ? lines.slice(from - 1, to).map((l, i) => `${from + i}${from + i === c.line ? ' >' : '  '} ${l}`).join('\n') : '';
+    const verified = checkOf(c);
+    const asked = (mca.chat[id] || []).filter(m => m.who === 'me').slice(-4, -1).map(m => '- ' + m.text);
+    return [
+      'Pitanje iz pogleda Moji komentari u touru. Ovo je moj komentar za PR koji ide pod mojim imenom, a ne razumijem ga do kraja. Objasni ga jednostavnim riječima, kao kolegi koji ne zna ovaj dio koda: prvo što tvrdi u jednoj-dvije rečenice, pa konkretan primjer (što se dogodi, prije → poslije), a svaki naziv klase, metode ili kraticu objasni kratko što radi. Provjeri u kodu ako ti treba. Hrvatski, kratko, bez uvoda.',
+      c.file ? `Mjesto: ${c.file}:${c.line}${c.side === 'base' ? ' (stari kod)' : ''}` : 'Općeniti komentar na PR.',
+      code ? `Kod (> je linija komentara):\n${code}` : '',
+      `Moj komentar:\n${c.text}`,
+      c.suggested ? `Claude predlaže novu verziju${c.suggested.why ? ' (zašto: ' + c.suggested.why + ')' : ''}:\n${c.suggested.text}` : '',
+      verified ? `Provjera prije slanja: ${verified.verdict}${verified.why ? ' — ' + verified.why : ''}` : '',
+      f ? `Nalaz reviewa iz kojeg je komentar (JSON): ${JSON.stringify({ ...f, draft: undefined })}` : '',
+      asked.length ? `Ranije sam o ovom komentaru pitao:\n${asked.join('\n')}` : '',
+      '',
+      `Pitanje: ${text}`,
+    ].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n');
+  }
+  function commentAi(c, id, f) {
+    return pgvChatBox(mca, id, '✦ Pitaj AI o ovom komentaru', commentAiSuggest(c), text => commentAiPrompt(c, id, f, text), 'Npr. što znači ova rečenica?  (Enter šalje)');
   }
   /* ===== Što je riješeno: druga runda reviewa po niti. Presude i nacrti odgovora dolaze iz round.json (review_round.py + Claude);
      spremljen odgovor je opći komentar s replyTo, pa ide kroz isto slanje kao ostali komentari. ===== */
@@ -6530,7 +6584,7 @@ ${code}
     } else hd.append(el('span', 'rs-where', 'općenito na PR, bez linije'));
     if (posted && mine?.posted?.url) { const a = el('a', 'posted', `✓ na ${hostName()}u ↗`); a.href = mine.posted.url; a.target = '_blank'; a.rel = 'noopener'; hd.append(a); }
     card.append(hd);
-    if (findUnproven(f) && !posted) card.append(el('div', 'rs-warn', '⚠ Review ovaj nalaz nije verificirao: nitko nije potvrdio da posljedica stvarno nastaje. Prije slanja ga provjeri (✦ Provjeri spremne u Moji komentari) ili ga napiši kao pitanje.'));
+    if (findUnproven(f) && !posted) card.append(el('div', 'rs-warn', '⚠ Review ovaj nalaz nije verificirao: nitko nije potvrdio da posljedica stvarno nastaje. Prije slanja ga provjeri (✦ Provjeri u Moji komentari) ili ga napiši kao pitanje.'));
     const ta = el('textarea');
     ta.rows = 7;
     ta.value = rvv.drafts[f.id] ?? mine?.text ?? f.draft ?? [f.title, f.short].filter(Boolean).join('\n');
