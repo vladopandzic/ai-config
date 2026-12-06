@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jednostavno: račun ide kupcu mailom kao PDF</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--ink:#1d2433;--mute:#5b6475;--line:#d7dce6;--blue:#2f6fe4;--blue-bg:#eaf1fe;--green:#1f9d6b;--green-bg:#e6f6ef;--red:#d64545;--red-bg:#fdecec;--amber:#b7790b;--amber-bg:#fdf4e1;--grey:#9aa3b2;--grey-bg:#eef0f4;--mono:ui-monospace,Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:32px;line-height:1.25;margin:6px 0 10px}
+h2{font-size:22px;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+h2 .n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-size:15px}
+h3{font-size:17px;margin:6px 0 4px}
+p{margin:0 0 8px}
+code,.mono{font-family:var(--mono);font-size:.9em}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:18px 0}
+.kicker{color:var(--mute);font-size:14px;text-transform:uppercase;letter-spacing:.06em}
+.hero{background:linear-gradient(135deg,#fff 0%,var(--blue-bg) 100%)}
+.hero .who{color:var(--mute);font-size:18px}
+.ico{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ba .card{border:1px solid var(--line);border-radius:12px;padding:16px;border-top:6px solid var(--grey)}
+.ba .card.after{border-top-color:var(--green)}
+.ba .tag{font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.ba .card.after .tag{color:var(--green)}
+.pic{width:100%;height:auto;display:block;margin:8px 0 10px}
+.zero{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.zcard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;position:relative}
+.zcard .zn{position:absolute;top:-12px;left:-10px;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.zcard p{font-size:16px}
+svg .cap{font:600 14px system-ui,"Segoe UI",sans-serif;fill:var(--mute);text-anchor:middle}
+.tabr{position:absolute;opacity:0;pointer-events:none}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:10px;background:var(--bg);padding:10px 0;margin:6px 0 4px}
+.tabs label{flex:1;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:700}
+.tabs label small{display:block;font-weight:400;color:var(--mute);font-size:13.5px}
+#lvl1:checked~.tabs label[for=lvl1],#lvl2:checked~.tabs label[for=lvl2],#lvl3:checked~.tabs label[for=lvl3]{border:2px solid var(--blue);background:var(--blue-bg)}
+.lvl{display:none}
+#lvl1:checked~.lvl1,#lvl2:checked~.lvl2,#lvl3:checked~.lvl3{display:block}
+svg .band{fill:#f3f5fa}svg .band.b2{fill:#eef4fe}svg .band.b3{fill:#ecf7f1}
+svg .bandt{font:700 13px system-ui,"Segoe UI",sans-serif;fill:var(--mute);letter-spacing:.04em}
+svg .note{font:14px system-ui,"Segoe UI",sans-serif;fill:var(--ink)}
+.tl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.tl>div{border:1px solid var(--line);border-top:6px solid var(--blue);border-radius:12px;padding:12px 14px}
+.tl>div.b1{border-top-color:var(--grey)}.tl>div.b3{border-top-color:var(--green)}
+.tl .when{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.tl p{font-size:15.5px;color:var(--mute);margin-top:4px}
+table.t{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 10px}
+table.t th{text-align:left;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);border-bottom:2px solid var(--line);padding:6px 8px}
+table.t td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+table.t td.m{font-family:var(--mono);font-size:13.5px;white-space:nowrap}
+table.t tr.off td{color:var(--grey)}
+pre.snip{background:#111a2e;color:#e6edf7;font:13px/1.5 var(--mono);border-radius:10px;padding:12px 14px;overflow:auto;margin:8px 0 12px}
+pre.snip .c{color:#8fa3c4}
+.say{border-left:4px solid var(--blue);background:var(--blue-bg);border-radius:0 10px 10px 0;padding:10px 14px;margin:10px 0}
+.cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.actor{border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+.actor .ico{width:44px;height:44px;color:var(--blue);background:var(--blue-bg);border-radius:50%;padding:9px;box-sizing:content-box}
+.actor b{display:block;margin-top:8px}
+.actor span{display:block;color:var(--mute);font-size:15px;line-height:1.35}
+.actor.new{border:2px solid var(--green)}.actor.new .ico{color:var(--green);background:var(--green-bg)}
+.actor.temp{border:2px dashed var(--red)}.actor.temp .ico{color:var(--red);background:var(--red-bg)}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;margin-top:6px;text-transform:uppercase;letter-spacing:.04em}
+.badge.new{background:var(--green-bg);color:var(--green)}.badge.temp{background:var(--red-bg);color:var(--red)}
+.map svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:16px;color:var(--mute);font-size:14px;margin-top:10px}
+.legend i{display:inline-block;width:26px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+svg .box{fill:#fff;stroke:#c3cbdb;stroke-width:1.5}
+svg .box.new{stroke:var(--green);stroke-width:2.5}
+svg .box.temp{stroke:var(--red);stroke-width:2.5;stroke-dasharray:7 5;fill:#fff8f8}
+svg .bt{font:700 16px system-ui,"Segoe UI",sans-serif;fill:var(--ink)}
+svg .bs{font:13px system-ui,"Segoe UI",sans-serif;fill:var(--mute)}
+svg .arr{fill:none;stroke:var(--blue);stroke-width:2.5}
+svg .arr.new{stroke:var(--green)}svg .arr.temp{stroke:var(--red);stroke-dasharray:7 5}svg .arr.back{stroke-dasharray:2 5;stroke-linecap:round}
+svg .lbl{font:600 13px system-ui,"Segoe UI",sans-serif;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+svg .num circle{fill:var(--ink)}svg .num text{font:700 12px system-ui,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
+svg .i{stroke:var(--blue);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg .i.new{stroke:var(--green)}svg .i.temp{stroke:var(--red)}svg .i.grey{stroke:var(--grey)}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.panel{border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+.panel .num{position:absolute;top:-12px;left:-10px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.panel.temp{border:2px dashed var(--red)}
+.panel p{color:var(--mute);font-size:15.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--grey-bg);border-radius:8px;padding:3px 8px;font-size:14px}
+.chip b{font-family:var(--mono);font-weight:600}
+.src{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:0 6px;border-radius:5px;color:#fff;background:var(--grey)}
+.src.run{background:var(--green)}.src.test{background:var(--blue)}.src.data{background:#7a5cd6}.src.code{background:#4b5568}.src.primjer{background:var(--amber)}
+.chain{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;row-gap:14px}
+.node{border:2px solid var(--blue);border-radius:12px;padding:10px 14px;background:var(--blue-bg);min-width:120px}
+.node.end{border-color:var(--green);background:var(--green-bg)}
+.node small{display:block;color:var(--mute);font-size:13px}
+.node b{font-family:var(--mono);font-size:16px;word-break:break-all}
+.op{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 8px;color:var(--mute);font-size:13px;min-width:90px;text-align:center}
+.op::after{content:"\2192";display:block;font-size:30px;line-height:1;color:var(--grey)}
+.bytes{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:5px;margin-top:14px}
+.slot{border-radius:7px;padding:4px 2px;text-align:center;font-size:11px;line-height:1.25;background:var(--grey-bg);color:var(--grey)}
+.slot i{display:block;font-style:normal;font-weight:700;font-size:10px}
+.slot.on{background:var(--blue-bg);color:var(--blue)}
+.slot.hl{background:var(--green);color:#fff}
+.fails{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.fail{border:1px solid var(--line);border-left:6px solid var(--red);border-radius:12px;padding:14px 16px}
+.fail .msg{font-family:var(--mono);font-size:13px;background:var(--red-bg);border-radius:8px;padding:8px 10px;margin:8px 0;word-break:break-word}
+.fail .today{display:inline-block;background:var(--red);color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:2px}
+.fail .safe{color:var(--green);font-weight:600;font-size:15px}
+.todo{list-style:none;margin:0;padding:0}
+.todo li{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.todo li:first-child{border-top:0}
+.st{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:99px;padding:3px 0;text-align:center;height:fit-content}
+.st.gotovo{background:var(--green-bg);color:var(--green)}.st.fali{background:var(--red-bg);color:var(--red)}.st.pitanje{background:var(--amber-bg);color:var(--amber)}
+.todo .ask{color:var(--mute);font-size:14px}
+.words{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px 24px;margin:0}
+.words div{border-left:4px solid var(--blue-bg);padding-left:12px}
+.words dt{font-weight:700}.words dd{margin:0;color:var(--mute);font-size:15.5px}
+.code ul{margin:0;padding-left:18px;font-size:14.5px;color:var(--mute)}
+.code li{margin:4px 0}.code code{color:var(--ink)}
+footer{color:var(--mute);font-size:13px;text-align:center;margin-top:24px}
+@media (max-width:720px){.ba{grid-template-columns:1fr}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6fe4"/></marker>
+<marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f9d6b"/></marker>
+<marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d64545"/></marker>
+</defs>
+<symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.2 3.6-6.5 8-6.5s8 2.3 8 6.5"/></symbol>
+<symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-laptop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2 19h20l-2-4H4z"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M8 6.5h.01M8 17.5h.01M12 10v4"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M3 16v-3l2.2-5.2A2 2 0 0 1 7 6.5h10a2 2 0 0 1 1.8 1.3L21 13v3z"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M3 13h18"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l4 4v16H6zM14 2v4h4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+<symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 12h4l3-7 4 14 3-7h6"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.5v.4M12 17h.01"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
+</svg>
+
+<main>
+<!-- Primjer je izmišljen: kopiraj strukturu i klase, ne sadržaj. -->
+
+<section class="hero">
+<div class="kicker">PR jednostavno · shop 123 · grana feature/SHOP-42-racun-pdf</div>
+<h1>Kupac dobije račun mailom kao PDF čim plati</h1>
+<p class="who">Primijeti to kupac: više ne mora tražiti račun u svom profilu.</p>
+</section>
+
+<input class="tabr" type="radio" name="lvl" id="lvl1" checked>
+<input class="tabr" type="radio" name="lvl" id="lvl2">
+<input class="tabr" type="radio" name="lvl" id="lvl3">
+<nav class="tabs">
+<label for="lvl1">1 · Jednostavno<small>za nekoga tko ne zna ništa</small></label>
+<label for="lvl2">2 · Malo dublje<small>kada, što točno, gdje se provjerava</small></label>
+<label for="lvl3">3 · Do kraja<small>za developera: kod, podaci, rubni slučajevi</small></label>
+</nav>
+
+<div class="lvl lvl1">
+
+<section>
+<h2><span class="n">1</span>Od nule: o čemu se radi</h2>
+<div class="zero">
+<div class="zcard"><div class="zn">a</div>
+<svg class="pic" viewBox="0 0 260 120"><use href="#i-person" class="i" x="20" y="22" width="56" height="56"/><path class="arr" d="M84 50H170" marker-end="url(#ah)"/><text class="lbl" x="127" y="40" text-anchor="middle">naruči i plati</text><use href="#i-screen" class="i" x="180" y="22" width="56" height="56"/><text class="cap" x="48" y="110">kupac</text><text class="cap" x="208" y="110">webshop</text></svg>
+<h3>Kupac kupuje u webshopu</h3>
+<p>Kupac odabere stvari, plati karticom i dobije broj narudžbe.</p></div>
+<div class="zcard"><div class="zn">b</div>
+<svg class="pic" viewBox="0 0 260 120"><use href="#i-server" class="i" x="20" y="22" width="56" height="56"/><path class="arr" d="M84 50H170" marker-end="url(#ah)"/><text class="lbl" x="127" y="40" text-anchor="middle">napravi</text><use href="#i-file" class="i" x="180" y="22" width="56" height="56"/><text class="cap" x="48" y="110">server</text><text class="cap" x="208" y="110">račun</text></svg>
+<h3>Za svaku narudžbu nastane račun</h3>
+<p>Račun je dokument za porez. Kupcu treba ako kupuje za firmu.</p></div>
+</div>
+</section>
+
+<section>
+<h2><span class="n">2</span>Prije i sad</h2>
+<div class="ba">
+<div class="card"><div class="tag">Prije</div>
+<svg class="pic" viewBox="0 0 300 96"><use href="#i-person" class="i grey" x="20" y="20" width="50" height="50"/><use href="#i-screen" class="i grey" x="200" y="20" width="50" height="50"/><path class="arr" d="M80 45H190" marker-end="url(#ah)"/><text class="lbl" x="135" y="36" text-anchor="middle">traži račun sam</text><text class="cap" x="45" y="88">kupac</text><text class="cap" x="225" y="88">profil u shopu</text></svg>
+<p>Ana plati narudžbu 1042, pa sama otvara profil i skida račun.</p></div>
+<div class="card after"><div class="tag">Sad</div>
+<svg class="pic" viewBox="0 0 300 96"><use href="#i-server" class="i new" x="20" y="20" width="50" height="50"/><use href="#i-mail" class="i new" x="200" y="20" width="50" height="50"/><path class="arr new" d="M80 45H190" marker-end="url(#ahg)"/><text class="lbl" x="135" y="36" text-anchor="middle">šalje PDF</text><text class="cap" x="45" y="88">server</text><text class="cap" x="225" y="88">mail kupca</text></svg>
+<p>Ana plati narudžbu 1042 i za minutu ima račun u mailu.</p></div>
+</div>
+</section>
+
+<section>
+<h2><span class="n">3</span>Tko sudjeluje</h2>
+<div class="cast">
+<div class="actor"><svg class="ico"><use href="#i-person"/></svg><b>Kupac</b><span>plati narudžbu u webshopu</span></div>
+<div class="actor"><svg class="ico"><use href="#i-server"/></svg><b>Shop server</b><span>prima uplatu i radi račun</span></div>
+<div class="actor new"><svg class="ico"><use href="#i-file"/></svg><b>PDF generator</b><span>pretvara račun u PDF</span><span class="badge new">novo</span></div>
+<div class="actor temp"><svg class="ico"><use href="#i-mail"/></svg><b>Mail servis</b><span>šalje mail kupcu</span><span class="badge temp">zasad testni</span></div>
+</div>
+</section>
+
+<section class="map">
+<h2><span class="n">4</span>Cijeli put na jednoj slici</h2>
+<svg viewBox="0 0 960 200">
+<rect class="box" x="20" y="60" width="170" height="90" rx="14"/><use href="#i-person" class="i" x="35" y="80" width="40" height="40"/><text class="bt" x="85" y="98">Kupac</text><text class="bs" x="85" y="118">u webshopu</text>
+<rect class="box" x="290" y="60" width="170" height="90" rx="14"/><use href="#i-server" class="i" x="305" y="80" width="40" height="40"/><text class="bt" x="355" y="98">Shop server</text><text class="bs" x="355" y="118">naš backend</text>
+<rect class="box new" x="560" y="60" width="170" height="90" rx="14"/><use href="#i-file" class="i new" x="575" y="80" width="40" height="40"/><text class="bt" x="625" y="98">PDF</text><text class="bs" x="625" y="118">novo u PR-u</text>
+<rect class="box temp" x="790" y="60" width="150" height="90" rx="14"/><use href="#i-mail" class="i temp" x="805" y="80" width="40" height="40"/><text class="bt" x="853" y="98">Mail</text><text class="bs" x="853" y="118">testni</text>
+<path class="arr" d="M190 105H282" marker-end="url(#ah)"/><g class="num"><circle cx="236" cy="78" r="11"/><text x="236" y="78">1</text></g><text class="lbl" x="236" y="130" text-anchor="middle">uplata</text>
+<path class="arr new" d="M460 105H552" marker-end="url(#ahg)"/><g class="num"><circle cx="506" cy="78" r="11"/><text x="506" y="78">2</text></g><text class="lbl" x="506" y="130" text-anchor="middle">račun</text>
+<path class="arr temp" d="M730 105H782" marker-end="url(#ahr)"/><g class="num"><circle cx="756" cy="78" r="11"/><text x="756" y="78">3</text></g><text class="lbl" x="756" y="130" text-anchor="middle">PDF</text>
+</svg>
+<div class="legend"><span><i style="border-color:var(--blue)"></i>normalan put</span><span><i style="border-color:var(--green)"></i>dodano u ovom PR-u</span><span><i style="border-color:var(--red);border-top-style:dashed"></i>privremeno ili fali</span></div>
+</section>
+
+<section>
+<h2><span class="n">5</span>Korak po korak</h2>
+<div class="strip">
+<div class="panel"><div class="num">1</div>
+<svg class="pic" viewBox="0 0 220 64"><use href="#i-person" class="i" x="8" y="10" width="44" height="44"/><path class="arr" d="M62 32H150" marker-end="url(#ah)"/><text class="lbl" x="106" y="24" text-anchor="middle">plati</text><use href="#i-server" class="i" x="160" y="10" width="44" height="44"/></svg>
+<h3>Kupac plati</h3><p>Server dobije potvrdu da je narudžba plaćena.</p>
+<div class="chips"><span class="chip">narudžba <b>1042</b> <span class="src test">test</span></span></div></div>
+<div class="panel"><div class="num">2</div>
+<svg class="pic" viewBox="0 0 220 64"><use href="#i-server" class="i" x="8" y="10" width="44" height="44"/><path class="arr new" d="M62 32H150" marker-end="url(#ahg)"/><text class="lbl" x="106" y="24" text-anchor="middle">napravi PDF</text><use href="#i-file" class="i new" x="160" y="10" width="44" height="44"/></svg>
+<h3>Nastane PDF</h3><p>Račun s istim brojem i stavkama postane PDF.</p>
+<div class="chips"><span class="chip">iznos <b>49,90 €</b> <span class="src primjer">primjer</span></span></div></div>
+</div>
+</section>
+
+<section>
+<h2><span class="n">6</span>Jedan primjer do kraja</h2>
+<div class="chain">
+<div class="node"><small>narudžba</small><b>1042</b></div>
+<div class="op">napravi račun</div>
+<div class="node"><small>broj računa</small><b>R-2026-0042</b></div>
+<div class="op">u PDF</div>
+<div class="node end"><small>mail kupcu</small><b>R-2026-0042.pdf</b></div>
+</div>
+</section>
+
+<section>
+<h2><span class="n">7</span>Kad nešto pođe po zlu</h2>
+<div class="fails">
+<div class="fail"><h3>Mail servis ne radi<span class="today">događa se danas</span></h3><p>Server pokuša tri puta pa odustane.</p><div class="msg">Mail delivery failed after 3 attempts</div><p class="safe">Račun ostaje u profilu kupca.</p></div>
+</div>
+</section>
+
+<section>
+<h2><span class="n">8</span>Što još fali</h2>
+<ul class="todo">
+<li><span class="st gotovo">gotovo</span><div>PDF izgleda kao račun u profilu.</div></li>
+<li><span class="st fali">fali</span><div>Pravi mail servis za produkciju.<div class="ask">pitaj: tim za infrastrukturu</div></div></li>
+<li><span class="st pitanje">pitanje</span><div>Šalje li se račun i kod povrata novca?<div class="ask">pitaj: product owner</div></div></li>
+</ul>
+</section>
+
+<section>
+<h2><span class="n">9</span>Riječi koje trebaš znati</h2>
+<dl class="words">
+<div><dt>Webhook</dt><dd>poruka koju banka pošalje našem serveru kad je uplata gotova</dd></div>
+</dl>
+</section>
+
+<section class="code">
+<h2><span class="n">10</span>Gdje je to u kodu</h2>
+<ul><li><code>Billing/InvoicePdf.cs:24</code> ovdje račun postaje PDF</li></ul>
+</section>
+
+</div>
+
+<div class="lvl lvl2">
+<section>
+<h2><span class="n">1</span>Kada se što događa</h2>
+<div class="tl">
+<div class="b1"><div class="when">jednom · kod implementacije</div><h3>Developer doda PDF predložak</h3><p>Predložak je dio aplikacije i ide s novom verzijom.</p></div>
+<div><div class="when">za svaku narudžbu · nakon uplate</div><h3>Server napravi PDF i pošalje mail</h3><p>Ako mail ne prođe, pokuša još dva puta.</p></div>
+<div class="b3"><div class="when">poslije · kad god kupac hoće</div><h3>Kupac otvori PDF</h3><p>Isti PDF je i u profilu kupca.</p></div>
+</div>
+</section>
+<section>
+<h2><span class="n">2</span>Što je točno u PDF-u</h2>
+<table class="t"><tr><th>polje</th><th>primjer</th><th>odakle</th></tr>
+<tr><td>broj računa</td><td class="m">R-2026-0042</td><td>brojač računa u bazi</td></tr>
+<tr class="off"><td>QR kod za plaćanje</td><td class="m">—</td><td>ne radi se, račun je već plaćen</td></tr>
+</table>
+</section>
+</div>
+
+<div class="lvl lvl3">
+<section>
+<h2><span class="n">1</span>Kod po slojevima</h2>
+<table class="t"><tr><th>dio</th><th>datoteka</th><th>što radi</th></tr>
+<tr><td>server</td><td class="m">Billing/InvoicePdf.cs:24</td><td>od računa složi PDF</td></tr>
+</table>
+<pre class="snip"><span class="c">// Billing/InvoicePdf.cs:24, kopirano iz gita</span>
+var pdf = renderer.Render(invoice);</pre>
+<div class="say">Rubni slučaj: račun bez stavki se ne šalje, server to zapiše u log.</div>
+</section>
+</div>
+
+<footer>Napravljeno iz koda grane, bez pokretanja aplikacije.</footer>
+</main>
+</body>
+</html>

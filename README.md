@@ -45,6 +45,13 @@ Your repos go in `skills\pr-review\config.local.ps1` and notes about one repo in
 
 Walks you through someone else's PR before you review it: what problem it solves, before and after in plain words, a tour of the three to five places in the code that matter, the domain terms, and where to look carefully. Claude only reads and uses the pr-review setup. On the page you can have your comments checked against the code before posting ("Provjeri spremne") and send the ones you pick to GitHub or Bitbucket. Terms it explains can be kept in the repo notes, so explanations get better with every PR.
 
+### /pr-simple
+
+The same PR, but as simple as possible and mostly in pictures: one sentence on what changes, before and after, who takes part, the whole path on one diagram, the steps as a picture story with real values, one value followed to the end, what can go wrong and what is still missing. One HTML file that opens with a double click. It reuses a walkthrough's data when there is one.
+
+- `/pr-simple [repo] <number>`
+- `/pr-simple grana [<branch>]`: a branch before its pull request exists.
+
 ### /ef-migration
 
 Adds, checks, removes and applies EF Core migrations in any .NET repo. It finds the context, project and migrations folder from the repo itself (documented `dotnet ef` commands first), reviews the new migration for data loss, warns when the base branch has a migration you do not, and touches only a local database, after you confirm.
