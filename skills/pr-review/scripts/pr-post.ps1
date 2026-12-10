@@ -313,7 +313,7 @@ if ($isGithub) {
     Write-Output "GREŠKA: nema tokena u $($cfg.tokenVariable). PAT treba Code (Read & write), vidi README."
     exit 0
   }
-  $lastIteration = (@((Invoke-Azure -Headers $writeHeaders -Uri "$azureApi/pullRequests/$Pr/iterations").value | ForEach-Object { [int]$_.id }) | Measure-Object -Maximum).Maximum
+  $lastIteration = [int](@((Invoke-Azure -Headers $writeHeaders -Uri "$azureApi/pullRequests/$Pr/iterations").value | ForEach-Object { [int]$_.id }) | Measure-Object -Maximum).Maximum
   $changeTrackingIdByPath = @{}
   foreach ($change in (Invoke-Azure -Headers $writeHeaders -Uri "$azureApi/pullRequests/$Pr/iterations/$lastIteration/changes?`$top=2000").changeEntries) {
     $changeTrackingIdByPath[([string]$change.item.path).TrimStart('/').ToLower()] = $change.changeTrackingId
